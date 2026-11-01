@@ -29,9 +29,11 @@ Hudson Rock 的研究把异常行为定位到监控集成，并描述了复用�
 
 官方后续公告披露：疑似运维电脑受损后进入服务容器，产生未授权提现；当时未发现钱包私钥泄露证据。估算影响约63亿美元、约30亿美元被冻结，并说明承担损失。最终技术根因仍待调查。[官方公告](https://www.binance.com/en/support/announcement/detail/c5a8729a97ac486d963784d96c5642d7)
 
-我们还核对了公告的公开CMS正文：末尾修订备注澄清**入金正常，暂停提现**。有些早期搜索摘要仍写充提都停，不能将索引旧版本当当前状态。[官方正文读取路径](https://www.binance.com/bapi/composite/v1/public/cms/article/detail/query?articleCode=c5a8729a97ac486d963784d96c5642d7)
+我们还核对了公告的公开CMS正文：末尾修订备注澄清**入金正常，暂停提现**。Crystal 时间线另记录 10/30 00:07 UTC 暂停入金，当时其引用的 X 链接仍待补。两方说法不同，本文以官方修订为准，同时保留这处差异。[官方正文读取路径](https://www.binance.com/bapi/composite/v1/public/cms/article/detail/query?articleCode=c5a8729a97ac486d963784d96c5642d7)
 
 Crystal 对以太坊链路给出了7702委托与批量授权分析；它是研究机构的链上解释，不是完整官方复盘，本项目未独立重放交易。以太坊机制也不能直接解释其它链全部流出。[链上研究](https://crystalintelligence.com/investigations/binance-hack-what-we-know-what-teams-should-do-now/)
+
+后续进展（核对至2026-11-01）：官方 [10/31 更新](https://www.binance.com/en/support/announcement/detail/1fdf1f61559c401da0435895ffcccb62)称已补足约90%，资金来自部分 SAFU、部分合约保险基金和公司资金，并提供 10/31 00:00 UTC 储备快照，零知识证明预计 11/03 前生成；[11/01 更新](https://www.binance.com/en/support/announcement/detail/73911fb819b240f88b88256bdd318eda)称已补足约95%，宣布当日 06:00—09:00 UTC 启动第一阶段提现，按网络和资产分批开放。补足是平台用自有资金回填，不等于从攻击者处追回；各网络实际开放情况本文未核实。
 
 当前不能下结论：私钥一定被偷、特定攻击组织实施、两起事件来自同一组织、冻结金额就是已追回金额、总影响减冻结就是最终净损失。把这些猜测当定论，会误导修复优先级。
 

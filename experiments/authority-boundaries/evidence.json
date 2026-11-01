@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAt": "2026-10-30T12:53:45.385Z",
+  "verifiedAt": "2026-11-01T09:12:53.252Z",
   "asOf": "2026-10-30",
   "passed": true,
   "node": {
     "tests": 11,
-    "durationMs": 71
+    "durationMs": 63
   },
   "java": {
     "passed": 16,
@@ -14,17 +14,17 @@
     "chainTransactionBroadcast": false,
     "concurrentAccepted": 2,
     "concurrentRejected": 1,
-    "compileMs": 489,
-    "runMs": 95,
+    "compileMs": 519,
+    "runMs": 83,
     "release": 21
   },
-  "totalDurationMs": 658,
+  "totalDurationMs": 668,
   "sourceSha256": {
     "models.mjs": "6e319ca3e97edf2f25c047b1574b73c56b281377a89e8366ce578bc8e62f08e5",
     "models.test.mjs": "89ab46539afcf557ed04627325dffb3b3d100a631d27518622e2f0c5724dd3c7",
     "asset-audit.mjs": "58508a634e8d50014709f8c3942a291ddd071aba6da6a6679bc327b491360873",
     "SigningIntentGuard.java": "c19ff5ce662f94120fc8c45e5b4af9cdf6fb432cb4d70f49ad8b365abbcc0a34",
-    "casebook.json": "e1a9f71a97daf5e9d0455f2c5c023da51e921bd99ce336d10abd5c4331138270",
+    "casebook.json": "206075f013f00c44f340c82676c7a45dde66b42a25484e3e154a09f9cfbc59e2",
     "verify.mjs": "1689a4403900fa7a25ba776477d28ef472a50215182c26bea24f02711d3b6252",
     "README.md": "0d4169babc89ff4d3e1773dbfcd938f6db9fbfad9acca77de2ddc52ff054edf0"
   },

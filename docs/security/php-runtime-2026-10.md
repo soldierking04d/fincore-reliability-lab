@@ -1,6 +1,6 @@
 # PHP 运行时漏洞：从补丁到请求隔离
 
-资料核对日期：2026-10-29。本文覆盖已核对的当月官方公告，不推断未来版本，也不代表项目服务器已经部署或修复 PHP。本项目主业务使用 Java；安全实验包含可执行的 Java、Node.js、Python 和 C++ 对照。
+资料核对日期：2026-11-01。本文覆盖已核对的当月官方公告，不推断未来版本，也不代表项目服务器已经部署或修复 PHP。本项目主业务使用 Java；安全实验包含可执行的 Java、Node.js、Python 和 C++ 对照。
 
 阅读顺序：一至四节保留概览；五节拆解机制与图；六节对照代码及实测；七节给出实施责任与验收矩阵；八节提供完整复核步骤。页面对应入口为“逐案拆解”“实测对照”和“修复交接演练”。
 
@@ -10,6 +10,10 @@
 2. 修复两项核心 RCE：上游基线为 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12。发行版回补必须核对供应商公告与完整包修订号。
 3. 同时处理 10 月 23 日会话配置补充，以及 10 月 26 日 Windows Brotli 重打包。
 4. 替换全部旧进程，在真实 SAPI 上验收；保留包摘要、配置、Worker 代际与回归结果。仅下载或安装软件不算完成。
+
+严重度：两项核心漏洞均为 CVSS v4.0 9.2（Critical）。官方认为 Apache mod_php 风险最高：已有演示利用，未认证请求可在应用代码运行前触发。PHP-FPM、php-cgi、FrankenPHP 和 LiteSpeed 同样在影响范围内。
+
+版本范围：PHP 项目不再为 8.1 及更早版本发布更新，但提供了 7.4、8.0、8.1 的[最小源码回补](https://github.com/php/php-src/tree/PHP-7.4-CVE-2026-109618-109619)，供自行构建或无 LTS 供应商的用户使用。8.6 当时仍是 RC，修复从 RC4 起包含，RC 不用于生产。
 
 官方入口：[PHP 2026 年公告](https://www.php.net/archive/2026.php)。下面分开记录漏洞事实、工程推论和本项目实验。
 
@@ -53,6 +57,16 @@ php_admin_flag[fatal_error_backtraces] = off
 ; 上传业务示例，大小根据真实需求与内存预算确定。
 php_admin_value[post_max_size] = 32M
 php_admin_value[upload_max_filesize] = 24M
+```
+
+Apache mod_php 使用下面的写法，放在服务器或虚拟主机配置中，改完重启全部 Apache 子进程：
+
+```apache
+php_admin_flag session.upload_progress.enabled off
+# 仅 PHP 8.5
+php_admin_flag fatal_error_backtraces off
+php_admin_value post_max_size 32M
+php_admin_value upload_max_filesize 24M
 ```
 
 这组配置缩小部分入口，不能取代核心升级。停用上传进度可能影响前端进度条，需要同步改为网关/客户端进度或暂时隐藏该功能。

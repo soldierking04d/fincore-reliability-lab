@@ -3,7 +3,7 @@
  * 这里只处理提供的资产记录，不读取服务器、不探测漏洞，也不把版本比较当作安全证明。
  * 发行版可能回补补丁，因此 vendor 记录始终交给供应商公告与包证据核验。
  */
-export const policyDate = '2026-10-29';
+export const policyDate = '2026-11-01';
 export const fixedBranches = Object.freeze({ '8.2': 35, '8.3': 36, '8.4': 27, '8.5': 12 });
 export const sources = Object.freeze([
   { title: 'PHP 10 月公告与后续更新', url: 'https://www.php.net/archive/2026.php' },
@@ -15,6 +15,7 @@ export const sources = Object.freeze([
   { title: 'Node.js 原生扩展', url: 'https://nodejs.org/api/addons.html' },
   { title: 'Go 类型安全与 C 互操作', url: 'https://go.dev/doc/faq#IsGoTypeSafe' },
   { title: 'Rust FFI 边界', url: 'https://doc.rust-lang.org/nomicon/ffi.html' },
+  { title: 'PHP 7.4 最小源码回补分支', url: 'https://github.com/php/php-src/tree/PHP-7.4-CVE-2026-109618-109619' },
 ]);
 
 /** @typedef {'action' | 'verify' | 'covered' | 'not-observed'} FindingStatus */
@@ -43,15 +44,21 @@ export function assessPhpAsset(asset = {}) {
   const floor = fixedBranches[branch];
   if (asset.distribution === 'vendor') {
     add('core', 'verify', '核对供应商回补', '使用发行版安全公告、完整包修订号和镜像摘要核验两项核心补丁；不按较低的上游版本号直接认定未修复。');
+  } else if (asset.distribution === 'source-backport') {
+    add('core', 'verify', '核对官方最小源码回补', '官方为 7.4、8.0、8.1 提供了最小源码回补，版本号不会变化；需要核对回补分支、构建记录和实际加载的二进制。');
   } else if (asset.distribution !== 'upstream' || !parsed) {
     add('core', 'verify', '版本或来源未确认', '需要实际 Web SAPI 的版本、软件来源和包修订；预发布号、发行版后缀不能直接当作正式上游版本。');
   } else if (floor !== undefined) {
     add('core', parsed[2] >= floor ? 'covered' : 'action', '两项核心 RCE 的补丁基线',
       parsed[2] >= floor ? '版本记录满足该分支 10 月 21 日补丁下限；仍需核对实际进程和完整性。' : `${branch} 分支至少升级到 ${branch}.${floor}，或核实供应商已回补。`);
   } else if (parsed[0] < 8 || (parsed[0] === 8 && parsed[1] <= 1)) {
-    add('core', 'action', '上游停止维护分支', '迁移受支持分支；保留旧分支时必须取得维护方的回补与支持证据。');
+    add('core', 'action', '上游停止维护分支', 'PHP 项目不再为 8.1 及更早版本发布更新。迁移受支持分支；暂时保留时使用 LTS 供应商回补，或自行构建官方提供的 7.4、8.0、8.1 最小源码回补。');
   } else {
-    add('core', 'verify', '超出本规则版本范围', '本规则只记录 8.2 至 8.5 的公告基线，不推断新分支或后续漏洞状态。');
+    add('core', 'verify', '超出本规则版本范围', '本规则只记录 8.2 至 8.5 的公告基线。8.6 当时仍是 RC，修复从 RC4 起包含，RC 不用于生产；不推断新分支或后续漏洞状态。');
+  }
+
+  if (asset.sapi === 'mod_php' && findings[0].status !== 'covered') {
+    add('sapi', findings[0].status, '优先处理 mod_php 入口', '官方认为 mod_php 风险最高：已有演示利用，未认证请求可在应用代码运行前触发。');
   }
 
   add('upload-progress', asset.uploadProgressEnabled === false ? 'covered' : asset.uploadProgressEnabled === true ? 'action' : 'verify',
@@ -72,7 +79,7 @@ export function assessPhpAsset(asset = {}) {
     add('brotli', 'not-observed', '未记录加载 Brotli', '此资产记录未发现对应调用路径；不是对整个主机或依赖树的扫描结论。');
   } else {
     add('brotli', asset.distribution === 'vendor' || unknownWindowsRebuild ? 'verify' : brotli || (asset.platform === 'windows' && parsed && floor !== undefined && parsed[2] === floor) ? 'action' : 'verify',
-      '核对 Brotli 与 Windows 包修订', 'Windows 核心版本不变也可能需要 -1 重打包；其他平台核对实际加载的 Brotli。关闭自动解压只能减少暴露面。');
+      '核对 Brotli 与 Windows 包修订', 'Windows 核心版本不变也可能需要 -1 重打包：cURL 自动解压响应时可触达漏洞解码器，该功能默认关闭，但应用和 HTTP 客户端库可能开启。其他平台核对实际加载的 Brotli。关闭自动解压只能减少暴露面。');
   }
   add('worker-rollout', asset.workersReplaced === true ? 'covered' : asset.workersReplaced === false ? 'action' : 'verify',
     '确认全部 Worker 已替换', asset.workersReplaced === true

@@ -1,6 +1,6 @@
 # 运行时安全实验
 
-说明文档：[PHP 运行时漏洞专题](../../docs/security/php-runtime-2026-10.md)。资料复核日期 2026-10-29。
+说明文档：[PHP 运行时漏洞专题](../../docs/security/php-runtime-2026-10.md)。资料复核日期 2026-11-01。
 
 - `php-policy.mjs`：日期固定的离线核对规则与生命周期教学模型，页面共用源码。
 - `php-policy.test.mjs`：版本边界、回补判断、Windows 包修订、配置与状态清理测试。

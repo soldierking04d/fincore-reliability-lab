@@ -22,8 +22,16 @@ test('发行版回补需要供应商证据，不因低版本误报也不因高�
   for (const phpVersion of ['8.3.30', '8.5.12']) assert.equal(finding({ distribution: 'vendor', phpVersion }, 'core').status, 'verify');
   assert.equal(finding({ distribution: 'vendor', brotliLoaded: true, brotliVersion: '1.2.0' }, 'brotli').status, 'verify');
 });
-test('不维护的上游分支需要迁移', () => {
-  for (const phpVersion of ['7.4.33', '8.0.30', '8.1.34']) assert.equal(finding({ phpVersion }, 'core').status, 'action');
+test('不维护的上游分支需要迁移，最小源码回补必须核验', () => {
+  for (const phpVersion of ['7.4.33', '8.0.30', '8.1.34']) {
+    assert.equal(finding({ phpVersion }, 'core').status, 'action');
+    assert.equal(finding({ phpVersion, distribution: 'source-backport' }, 'core').status, 'verify');
+  }
+});
+test('mod_php 未修复时单独提示，已修复后不追加待办', () => {
+  assert.equal(finding({ phpVersion: '8.4.26', sapi: 'mod_php' }, 'sapi').status, 'action');
+  assert.equal(finding({ phpVersion: '8.4.27', sapi: 'mod_php' }, 'sapi'), undefined);
+  assert.equal(finding({ phpVersion: '8.4.26', sapi: 'fpm' }, 'sapi'), undefined);
 });
 test('核心版本已修复不抵消上传进度与旧 Worker 待办', () => {
   assert.equal(assessPhpAsset({ ...base, uploadProgressEnabled: true }).status, 'action');
