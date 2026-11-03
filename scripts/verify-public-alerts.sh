@@ -3,19 +3,21 @@
 set -euo pipefail
 
 base_url="${1:-https://124.223.164.254}"
+python="${FINCORE_PYTHON:-python3}"
 alert_query='(count(ALERTS{alertname=~"FinCore.*",alertstate="firing"}) or vector(0)) and on() (count(fincore_alert_rules_loaded{rule_group=~"availability|delivery"}) == 2) and on() (min(fincore_alert_rules_loaded{rule_group=~"availability|delivery"}) == 1) and on() (min(timestamp(fincore_alert_rules_loaded{rule_group=~"availability|delivery"})) > time() - 45)'
 query="($alert_query) and on() (max(up{job=\"fincore\"}) == 1) and on() (max(timestamp(up{job=\"fincore\"})) > time() - 45)"
-encoded="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$query")"
+encoded="$("$python" -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="~!*\x27()"),end="")' "$query")"
 body="$(curl -fsS -m 20 "$base_url/prometheus/api/v1/query?query=$encoded")"
-firing="$(node -e '
-const payload = JSON.parse(process.argv[1]);
-if (payload.status !== "success" || payload.data?.resultType !== "vector") throw new Error("告警查询失败");
-const data = payload.data.result;
-if (data.length !== 1) throw new Error("未取得唯一告警样本");
-const [timestamp, raw] = data[0].value;
-const value = Number(raw), age = Date.now() / 1000 - timestamp;
-if (!Number.isFinite(value) || value < 0 || !Number.isInteger(value) || !Number.isFinite(age) || age > 60 || age < -30) throw new Error("告警样本缺失或过期");
-process.stdout.write(String(value));' "$body")"
+firing="$("$python" -c '
+import json,math,sys,time
+payload=json.loads(sys.argv[1])
+if payload.get("status")!="success" or payload.get("data",{}).get("resultType")!="vector": raise ValueError("告警查询失败")
+data=payload["data"]["result"]
+if not isinstance(data,list) or len(data)!=1: raise ValueError("未取得唯一告警样本")
+timestamp,raw=data[0]["value"]
+value=float(raw); age=time.time()-float(timestamp)
+if not math.isfinite(value) or value<0 or not value.is_integer() or not math.isfinite(age) or age>60 or age< -30: raise ValueError("告警样本缺失或过期")
+print(int(value),end="")' "$body")"
 if [[ "$firing" != 0 ]]; then
   echo "线上有 $firing 条告警正在触发" >&2
   exit 1
