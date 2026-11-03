@@ -17,6 +17,8 @@
 ![FinCore Reliability Lab：业务、金融、工程、管理、AI 与数字资产](docs/showcase/github-social-preview.jpg)
 
 [在线完整演示（腾讯云）](https://124.223.164.254/) ·
+[真实事故复盘：Kafka Topic 缺失](docs/postmortems/2026-11-01-kafka-topics-missing.md) ·
+[线上告警手册](docs/runbooks/public-site-alerts.md) ·
 [总架构与服务拓扑](docs/resilient-system-architecture.md) ·
 [中间件 / 热点账户 / 结算性能专项](docs/performance/README.md) ·
 [结算性能独立章节与最新实现](docs/performance/settlement-completion.md) ·
@@ -29,11 +31,9 @@
 [管理实战手册](docs/management/README.md) ·
 [阿里 Java 规范审计](docs/alibaba-java-guideline-audit.md) ·
 [质量与公网加固记录](docs/quality-security-hardening-2026-09-05.md) ·
-[最新公网发布验收](docs/release-acceptance-2026-09-06.md) ·
+[2026-09-06 公网发布历史验收](docs/release-acceptance-2026-09-06.md) ·
 [AI 评测结果](https://fincore-agent-benchmark.soldierking04d.chatgpt.site) ·
 [项目演示步骤](docs/showcase/demo-walkthrough.md)
-
-如果这个项目能帮助你理解或验证金融系统可靠性，欢迎点击仓库右上角 **Star**。你的关注会帮助更多开发者发现这些可复现的故障实验。
 
 ## 先看证据等级
 
@@ -54,15 +54,15 @@ README 中没有环境与报告链接支撑的 QPS、p99/p999、CPU、GC 和容�
 从 Kafka/Outbox 与连接池，到共享资金行、分片归集与退款，再到结算终态、锁等待、幂等恢复和逐资产验账。
 源码现状、候选优化与本轮测试分别标明；没有把 HTTP 202 或未运行的参数方案当成到账吞吐成绩。
 
-## 30 秒判断它是否值得关注
+## 故障实验与证据
 
-它不是只有架构图和说明文字的样例，而是一组可以运行、制造故障、观察指标并验证恢复结果的实验。最重要的结果直接来自场景代码和自动检查：
+项目通过可运行场景注入故障、观察指标并检查恢复结果。下表列出场景代码、自动检查与受控运行记录支持的结果：
 
 | 场景 | 结果 | 证据 | 说明 |
 |---|---:|---|---|
 | 行情暴跌下的并发正确性 | `60 = 60` | VERIFIED | 60 笔权威成交对应 60 个唯一序列，价格时间优先和数量守恒成立 |
 | 重复结算风暴 | `17 → 1` | VERIFIED | 同一结算命令并发投递 17 次，最终只有 1 次资金效果 |
-| 完整客户交易生命周期 | `8 / 8 PASS` | VERIFIED | 用户、KYC、风控、行情、账户、撮合、结算、对账全部通过 |
+| 模拟客户交易链路 | `8 / 8 PASS` | VERIFIED | 8 项场景断言通过；外部 KYC 与行情服务未接入 |
 | 新单积压与撤单风暴 | `256 → 0` | VERIFIED | 普通队列满载时撤单仍被受理，并在 256 笔普通积压之前完成 |
 | 市场暴跌恢复实验 | `10 / 10 PASS` | VERIFIED | 覆盖重试、无流动性、接管、乱序、漏数、错值、幽灵成交和修复 |
 | Coding Agent 受控评测 | `54 runs` | OBSERVED | 8 个金融可靠性任务，公开规则、隐藏验收、财务安全否决 |
@@ -93,13 +93,13 @@ curl -s -X POST http://127.0.0.1:8080/lab/scenarios/exchange-coverage
 
 完整验证使用 `./scripts/full-check.sh`；只有 JDK 21、暂时没有 Docker 时，可先运行 `./scripts/verify-core.sh`。更适合第一次浏览的入口是[总架构与服务拓扑](docs/resilient-system-architecture.md)、[互联网到数字资产交易](docs/internet-to-digital-asset-trading.md)、[大流量下撤单](docs/cancellation-under-load.md)、[完整交易链路](docs/full-trading-lifecycle.md)、[低延迟与 CPU/GPU 专项手册](docs/low-latency-compute-playbook.md)和[故障实验说明](docs/market-crash-day.md)。
 
-## 不止于工程实现
+## 业务与工程范围
 
-FinCore 同时是一份有证据边界的技术负责人能力作品集，但这部分放在开源实验之后展开。它以完整金融交易链路为载体：从用户、KYC、风控、账户和行情开始，经过有界准入、撮合、清算、结算、不可变账本、对账修复，再延伸到线上运营、团队治理、AI 工程采用和数字资产场景。
+FinCore 的模拟交易链路覆盖用户、KYC 状态、风控、账户、参考行情、有界准入、撮合、清算、结算、不可变账本与对账修复；配套文档说明产品运营、团队治理、AI 工程采用和数字资产的设计与实施边界。
 
 | 能力维度 | 这里展示什么 | 可核验证据 |
 |---|---|---|
-| 业务与产品运营 | 把用户准入、KYC、风控、账户、行情到交易后处理串成完整客户旅程；定义拒绝原因、降级边界和运营指标 | [完整交易链路](docs/full-trading-lifecycle.md)、[产品运营协同](docs/management/04-product-operations-alignment.md) |
+| 业务与产品运营 | 串联模拟用户准入、KYC 状态、风控、账户、参考行情与交易后处理；定义拒绝原因、降级边界和运营指标 | [完整交易链路](docs/full-trading-lifecycle.md)、[产品运营协同](docs/management/04-product-operations-alignment.md) |
 | 金融正确性与风险 | 用幂等、平衡账本、状态机、补偿、对账和审计保证“失败可恢复、资金不重复” | 17 次重复结算仅产生 1 次资金效果；[资金安全 ADR](docs/adr/0001-financial-invariants.md) |
 | 架构、高并发与低延迟判断 | Java 21、Spring Boot、MyBatis、有界撮合 Lane、Kafka、Outbox、Epoch Fencing、G1/ZGC、Prometheus/Grafana；并区分 CPU/NUMA、网络、FPGA、GPU 的适用边界 | 60 笔成交 = 60 个唯一序列；[高并发与 JVM 落地](docs/high-concurrency-jvm-tuning.md)、[低延迟与异构计算手册](docs/low-latency-compute-playbook.md)、[手册缺口覆盖矩阵](docs/handbook-gap-coverage.md) |
 | 团队、交付与治理 | 团队梯队、跨部门沟通、SLO/灾备、FinOps、安全合规、供应商、技术雷达和高管沟通 | [18 个职责与实战章节](docs/management/README.md)、[5 份机器可读治理台账](governance/README.md) |
@@ -108,7 +108,7 @@ FinCore 同时是一份有证据边界的技术负责人能力作品集，但这
 
 项目使用完全虚构的数据，不包含任何前雇主代码、客户信息或内部参数。已经运行验证的能力与仍处于设计阶段的内容均明确标注，避免把架构设想包装成生产事实。
 
-## 60 秒看懂项目
+## 故障与保护机制
 
 项目介绍现在分为[业务风险与工程边界](docs/agent-evaluations/benchmark-introduction.md)和[可重复评测协议](reports/evaluations/repeatability-protocol.md)两部分：前者说明为什么这些故障重要，后者说明证据如何产生。
 
@@ -165,8 +165,7 @@ FinCore 同时是一份有证据边界的技术负责人能力作品集，但这
 
 ## 完整交易链路
 
-项目不再从“订单已经进入撮合”开始，而是补齐上游用户、KYC、风控、账户和行情，并与下游撮合、
-清算、结算、账本和对账形成统一闭环：
+模拟交易链路连接用户、KYC 状态、风控、账户、参考行情与撮合、清算、结算、账本和对账：
 
 ```text
 用户 → KYC → 风控 → 交易账户 → 参考行情 → 盘前决定 → 有界下单

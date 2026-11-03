@@ -12,6 +12,8 @@
 - [x] MISSING/MISMATCH/EXTRA 对账与只修派生投影的修复边界
 - [x] 修复与撮合共享交易对锁，覆盖权威成交事务在途提交
 - [x] Prometheus、Grafana、故障注入与一键实验
+- [x] 线上告警规则与 promtool 回放测试、发布时 Topic 核对、每日外部巡检
+- [x] Kafka Topic 缺失事故复盘与告警手册
 - [x] Java 21 虚拟线程、有界撮合 Lane 与 Kafka/调度平台线程隔离
 - [x] Worker Lease 缓存、Outbox 异步批处理与账本批量写入
 - [x] G1/ZGC、GC 日志、Heap Dump、JFR 与混合负载基线脚本

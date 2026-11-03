@@ -96,6 +96,8 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        # Grafana GC P99依赖bucket；只导出count/sum无法计算聚合分位数。
+        jvm.gc.pause: true
         fincore.matching.queue.wait: true
         fincore.outbox.publish.batch: true
         # 消费全程与路由/租约/事务阶段可按固定 type/outcome 标签聚合 P95/P99。

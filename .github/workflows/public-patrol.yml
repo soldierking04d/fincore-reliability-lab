@@ -1,0 +1,25 @@
+name: public-patrol
+
+# 服务器没有外发通知通道。这里每天从外部走一遍公网链路，失败时由 GitHub 发通知邮件。
+on:
+  schedule:
+    - cron: "20 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check TLS certificate lifetime
+        run: ./scripts/verify-public-tls.sh
+      - name: Check public health
+        run: curl -fsS -m 20 https://124.223.164.254/health | grep -q '"status":"UP"'
+      - name: Check firing alerts
+        run: ./scripts/verify-public-alerts.sh
+      - name: Run funds chain once
+        run: ./scripts/verify-public-funds-chain.sh

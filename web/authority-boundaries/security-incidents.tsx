@@ -19,7 +19,7 @@ export function SecurityIncidents(){
   const current=scenarioDefinitions.find(item=>item.id===selected)!;
   return <section id="authority-boundaries" className="scroll-mt-24 rounded-2xl border border-emerald-800/20 bg-[#f2f7f2] p-5 text-slate-800 md:p-7">
     <header>
-      <p className="font-mono text-xs tracking-widest text-emerald-800">SECURITY INCIDENTS · 2026-10-30 · 业务与权限边界</p>
+      <p className="font-mono text-xs tracking-widest text-emerald-800">SECURITY INCIDENTS · 事件 2026-10-30 · 核对至 {casebook.asOf} · 业务与权限边界</p>
       <h2 className="mt-3 max-w-4xl text-2xl font-semibold leading-tight md:text-4xl">{casebook.headline}</h2>
       <p className="mt-4 max-w-4xl text-sm leading-7 text-slate-600">{casebook.plainSummary}</p>
       <nav className="mt-5 flex flex-wrap gap-3 text-sm text-emerald-900" aria-label="安全事件阅读路径">
@@ -29,9 +29,9 @@ export function SecurityIncidents(){
 
     <div className="mt-6 grid gap-4 lg:grid-cols-2">
       <article className={panel}><p className="text-xs font-medium text-amber-800">Polymarket · 页面供应链</p><h3 className="mt-2 text-xl font-semibold">测页面的工具，不该碰交易权限</h3><p className="mt-3 text-sm leading-7">官方确认第三方受损，并临时限制交易和中继。研究方描述监控集成复用已登录页面的交易能力。这里不是“用户都点了钓鱼链接”，也不能假设每位访客都成功被盗。</p><a className="mt-3 inline-block text-sm text-emerald-800" href={source('poly-status').url} target="_blank" rel="noreferrer">官方状态与响应 ↗</a></article>
-      <article className={panel}><p className="text-xs font-medium text-amber-800">Binance · 运维到签名边界</p><h3 className="mt-2 text-xl font-semibold">没有发现私钥泄露，不代表没有越权签名</h3><p className="mt-3 text-sm leading-7">官方初步披露疑似运维电脑受损后进入服务容器，并称未发现私钥泄露证据。研究方的7702链路解释与最终根因不是同一层事实。总影响约63亿美元、冻结约30亿美元均为当时官方估算。</p><a className="mt-3 inline-block text-sm text-emerald-800" href={source('binance').url} target="_blank" rel="noreferrer">官方初步公告 ↗</a></article>
+      <article className={panel}><p className="text-xs font-medium text-amber-800">Binance · 运维到签名边界</p><h3 className="mt-2 text-xl font-semibold">没有发现私钥泄露，不代表没有越权签名</h3><p className="mt-3 text-sm leading-7">官方初步披露疑似运维电脑受损后进入服务容器，并称未发现私钥泄露证据。研究方的7702链路解释与最终根因不是同一层事实。总影响约63亿美元、冻结约30亿美元均为当时官方估算。11/01 官方称已补足约95%，并宣布分阶段恢复提现。</p><a className="mt-3 inline-block text-sm text-emerald-800" href={source('binance').url} target="_blank" rel="noreferrer">官方初步公告 ↗</a><a className="mt-3 ml-4 inline-block text-sm text-emerald-800" href={source('binance-r4').url} target="_blank" rel="noreferrer">最新恢复公告 ↗</a></article>
     </div>
-    <aside className="mt-4 rounded-xl border border-amber-600/25 bg-amber-50 p-4 text-sm leading-7"><strong>先纠正两个口径：</strong>币安公告后续修订注明入金正常、暂停提现；冻结不是追回，不应把“总影响−冻结”当最终损失。本文截至{casebook.asOf}，不认定两起事件存在关联，也不推定攻击组织归属。</aside>
+    <aside className="mt-4 rounded-xl border border-amber-600/25 bg-amber-50 p-4 text-sm leading-7"><strong>先分清三个口径：</strong>官方修订称入金正常，Crystal 时间线记有暂停入金，两方说法不同，本文以官方修订为准；冻结不是追回，不应把“总影响−冻结”当最终损失；补足是平台用自有资金回填，也不是追回。本文截至{casebook.asOf}，不认定两起事件存在关联，也不推定攻击组织归属。</aside>
 
     <div className="mt-5 grid gap-3 md:grid-cols-2">{casebook.business.map(item=><article className={panel} key={item.title}><h3 className="font-semibold">{item.title}</h3><p className="mt-2 text-sm text-slate-600">{item.problem}</p><p className="mt-2 text-sm leading-7">{item.action}</p></article>)}</div>
 

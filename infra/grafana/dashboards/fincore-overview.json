@@ -126,7 +126,7 @@
       "id": 12,
       "options": {"legend": {"calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
       "targets": [
-        {"editorMode": "code", "expr": "fincore_matching_queue_depth_total", "legendFormat": "queued", "range": true, "refId": "A"},
+        {"editorMode": "code", "expr": "fincore_matching_queue_depth", "legendFormat": "queued", "range": true, "refId": "A"},
         {"editorMode": "code", "expr": "rate(fincore_matching_queue_rejected_total[1m])", "legendFormat": "rejected/s", "range": true, "refId": "B"}
       ],
       "title": "Matching backpressure",

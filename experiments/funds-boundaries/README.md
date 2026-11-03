@@ -7,12 +7,27 @@
 从仓库根目录运行：
 
 ```sh
-node --test experiments/funds-boundaries/model.test.mjs
+node --test experiments/funds-boundaries/*.test.mjs
 node experiments/funds-boundaries/run.mjs --summary
 node experiments/funds-boundaries/run.mjs
 ```
 
 最后一条命令向标准输出生成完整确定性 JSON 证据；`--summary` 只输出逐场景检查和最终余额。模型本身不依赖 Node 专用接口，可原样作为浏览器 ES 模块使用。测试与命令入口使用 Node 内置功能，无需安装依赖。
+
+## 四个模块，按需深入
+
+| 模块 | 案例 / 代码 | 要核对的结果 |
+| --- | --- | --- |
+| 下单与资金 | [model.mjs](model.mjs)，5 条订单路径 | 成交和交割进度分开；费用随逐笔角色变化；撤单不释放已成交待交割资金 |
+| 支付与兑换 | [execution-model.mjs](execution-model.mjs)，付款未知、退款预占、部分对冲 | UNKNOWN 不换身份再次付款；累计退款含在途额度；只按实际套保成交减敞口 |
+| 故障与恢复 | model.mjs 的 3 条一致性路径；[recovery-model.mjs](recovery-model.mjs) 的 2 条恢复路径 | 决议不可反悔；已持久日志才可恢复；旧 epoch、落后副本、缺卷必须拒绝 |
+| 对账与交付 | execution-model.mjs 的共同切面案例；关联实施手册 | 不用最大 ID 代替提交水位；区分在途与真实缺失；差异隔离而不自动改账 |
+
+页面先显示四模块概览，进入模块才显示演示；完整步骤、账户明细、断言和实施说明默认折叠。原有 `#order-case`、`#workflow-case` 与具体专题链接继续可直接进入。
+
+新增模型统一导出 `buildExecutionCase({scenario,step?})` / `buildRecoveryCase({scenario,step?})`，返回 `snapshots/current/maxStep/limitation`；快照提供 `metrics/rows/checks/notes`。案例选择只改变本机状态，不调用网络。失败动作由状态转换函数真实拒绝；测试使用独立预期，同时检查拒绝后原状态未变。
+
+这些代码没有实现生产连接器、加密签名、数据库事务协调器或分布式日志。顺序执行的交错调用验证的是业务约束，不是多线程或跨进程原子性；真实集成仍需实施手册列出的数据库、网络故障与外部合同验收。
 
 ## 交易案例
 

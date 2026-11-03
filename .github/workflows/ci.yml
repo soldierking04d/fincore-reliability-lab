@@ -7,6 +7,28 @@ on:
     branches: ["main"]
 
 jobs:
+  alert-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Prometheus alert rules
+        run: >-
+          docker run --rm -v "$PWD/infra/prometheus:/rules:ro" --workdir /rules
+          --entrypoint promtool prom/prometheus:v2.54.1 test rules alerts.test.yml
+  settlement-evidence-tools:
+    # 无网络协议与审计回归：不把合成夹具当成数据库吞吐证据。
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify settlement observation and ledger audit contracts
+        run: node --test scripts/performance/settlement-comparison.test.mjs scripts/performance/settlement-database-audit.test.mjs
+      - name: Verify deployment and patrol regressions without production calls
+        run: node --test scripts/review-regressions.test.mjs
   ai-everyday-demo:
     # 确定性演示只验证工作流合同；没有模型调用，不把模板通过率当作模型质量。
     runs-on: ubuntu-latest

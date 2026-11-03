@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class SigningIntentGuard {
     private static final BigInteger SINGLE_LIMIT = BigInteger.valueOf(10000);
-    private static final BigInteger ROLLING_LIMIT = BigInteger.valueOf(20000);
+    private static final BigInteger CUMULATIVE_LIMIT = BigInteger.valueOf(20000);
 
     /** 重要字段全部进入规范编码，避免审批“给A转1”后实际签成“给B转100”。 */
     record Intent(String requestId, String operation, long chainId, String wallet,
@@ -72,7 +72,7 @@ public final class SigningIntentGuard {
             if (!valid) throw new Denied("APPROVAL_SIGNATURE_INVALID");
             if (consumed.contains(intent.requestId())) throw new Denied("APPROVAL_REPLAY");
             BigInteger next = reserved.add(intent.amountMinor());
-            if (next.compareTo(ROLLING_LIMIT) > 0) throw new Denied("ROLLING_LIMIT");
+            if (next.compareTo(CUMULATIVE_LIMIT) > 0) throw new Denied("CUMULATIVE_LIMIT");
             byte[] signed = signature(signingKey, encode(intent));
             consumed.add(intent.requestId());
             reserved = next;
@@ -148,7 +148,7 @@ public final class SigningIntentGuard {
             Guard concurrent = new Guard(); var latch = new CountDownLatch(1); var ok = new AtomicInteger(); var rejected = new AtomicInteger(); var errors = new AtomicInteger();
             Thread[] threads = new Thread[3];
             for(int index=0;index<3;index++) { Intent i=normal("split-"+index,index,7500);Approval a=concurrent.approve(i,1000);
-                threads[index]=new Thread(()->{try{latch.await();concurrent.sign(i,a,1000);ok.incrementAndGet();}catch(Denied e){if(e.getMessage().equals("ROLLING_LIMIT"))rejected.incrementAndGet();else errors.incrementAndGet();}catch(Exception e){errors.incrementAndGet();}}); threads[index].start(); }
+                threads[index]=new Thread(()->{try{latch.await();concurrent.sign(i,a,1000);ok.incrementAndGet();}catch(Denied e){if(e.getMessage().equals("CUMULATIVE_LIMIT"))rejected.incrementAndGet();else errors.incrementAndGet();}catch(Exception e){errors.incrementAndGet();}}); threads[index].start(); }
             latch.countDown();for(Thread t:threads)t.join(3000);
             if(ok.get()!=2||rejected.get()!=1||errors.get()!=0)throw new AssertionError("累计限额并发失败");
         });

@@ -1,0 +1,80 @@
+# 告警只判断系统是否在工作，不把实验注入的拒单、重复结算和对账差异算作故障。
+groups:
+  - name: fincore-availability
+    rules:
+      # 巡检必须看见规则文件的持续执行，不能把“未加载规则”当作零告警。
+      - record: fincore_alert_rules_loaded
+        expr: vector(1)
+        labels:
+          rule_group: availability
+      - alert: FinCoreAppDown
+        expr: up{job="fincore"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 应用指标采集失败
+          runbook: docs/runbooks/public-site-alerts.md#fincoreappdown
+      - alert: FinCoreHeapHigh
+        expr: sum(jvm_memory_used_bytes{job="fincore",area="heap"}) / sum(jvm_memory_max_bytes{job="fincore",area="heap"}) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: JVM 堆使用率持续高于 90%
+          runbook: docs/runbooks/public-site-alerts.md#fincoreheaphigh
+      - alert: FinCoreDbPoolPending
+        expr: max(hikaricp_connections_pending{job="fincore"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 数据库连接池持续有请求排队
+          runbook: docs/runbooks/public-site-alerts.md#fincoredbpoolpending
+  - name: fincore-delivery
+    rules:
+      - record: fincore_alert_rules_loaded
+        expr: vector(1)
+        labels:
+          rule_group: delivery
+      # 2026-11 的 Topic 缺失事故中，这条规则会在 5 分钟内触发。
+      - alert: FinCoreKafkaConsumerNoPartitions
+        expr: min(kafka_consumer_coordinator_assigned_partitions{job="fincore"}) == 0 or absent(kafka_consumer_coordinator_assigned_partitions{job="fincore"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Kafka 消费者没有分到任何分区
+          runbook: docs/runbooks/public-site-alerts.md#fincorekafkaconsumernopartitions
+      - alert: FinCoreKafkaProducerErrors
+        expr: sum(increase(kafka_producer_record_error_total{job="fincore"}[10m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Kafka 生产者发送失败
+          runbook: docs/runbooks/public-site-alerts.md#fincorekafkaproducererrors
+      - alert: FinCoreOutboxPublishFailing
+        expr: sum(increase(fincore_outbox_failed_total{job="fincore"}[10m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Outbox 发布失败
+          runbook: docs/runbooks/public-site-alerts.md#fincoreoutboxpublishfailing
+      - alert: FinCoreOutboxBacklogStuck
+        expr: max(fincore_outbox_ready_backlog{job="fincore"}) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Outbox 待发布事件持续积压
+          runbook: docs/runbooks/public-site-alerts.md#fincoreoutboxbacklogstuck
+      - alert: FinCoreConsumerLagHigh
+        expr: max(kafka_consumer_fetch_manager_records_lag_max{job="fincore"}) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 消费积压持续超过 1000 条
+          runbook: docs/runbooks/public-site-alerts.md#fincoreconsumerlaghigh

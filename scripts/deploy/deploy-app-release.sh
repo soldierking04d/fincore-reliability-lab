@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+source "$(cd "$(dirname "$0")" && pwd)/schema-compatibility.sh"
 
 # 发行目录必须来自完整验收。不接受任意工作树，不修改整机配置。
 # V8 建立预占与在途；旧 V7 应用不理解该资金模型，迁移后不得无条件退回旧应用。
@@ -21,7 +22,7 @@ jq -e '.tests.failed == 0 and .tests.errors == 0 and .tests.skipped == 0 and .te
   and .runtimeEvidence.databaseRestore == true
   and .runtimeEvidence.kafkaVolumeMigration == true
   and (.backendCommit | test("^[0-9a-f]{40}$")) and (.frontendCommit | test("^[0-9a-f]{40}$"))
-  and .databaseVersion == "8"' release.json >/dev/null
+  and ((.databaseVersion | tostring) == "8" or (.databaseVersion | tostring) == "9")' release.json >/dev/null
 release_id="$(jq -r .releaseId release.json)"
 [[ "$release_id" =~ ^[a-zA-Z0-9-]+$ ]] || exit 2
 [[ ! -e "$release_dir/backup" ]] || { echo "发行目录已经执行过，禁止覆盖备份。" >&2; exit 2; }
@@ -60,7 +61,7 @@ rollback() {
   # 新资金状态必须由兼容版本继续处理。失败关闭也不能启动会绕过预占的旧撮合实现。
   current_schema="$(docker exec "$postgres_id" psql -X -U fincore -d fincore -Atc "SELECT count(*) FROM flyway_schema_history WHERE version='8' AND success")"
   previous_schema="$(jq -r '.databaseVersion // "unknown"' backup/release.json 2>/dev/null || echo unknown)"
-  if [[ "$current_schema" != 0 && "$previous_schema" != 8 ]]; then
+  if [[ "$current_schema" != 0 ]] && ! fincore_schema_compatible "$previous_schema"; then
     printf '%s\n' 'FAILED_REQUIRES_V8_COMPATIBLE_APP' > release-status.txt
     "${compose[@]}" stop app
     echo "V8 资金迁移已生效，旧版不兼容；应用已停止接单，保留资金和备份，须修复或使用 V8 兼容版本。" >&2
@@ -77,6 +78,9 @@ rollback() {
   printf '%s\n' 'ROLLED_BACK_CHECK_HEALTH' > release-status.txt
 }
 trap 'rollback; exit 1' ERR
+kafka_id="$("${compose[@]}" ps -q kafka)"
+[[ -n "$kafka_id" ]]
+"$project_dir/scripts/deploy/ensure-kafka-topics.sh" "$kafka_id"
 "${compose[@]}" -f "$release_dir/release-image.yml" up -d --no-deps --no-build --pull never app
 docker exec "$nginx_id" nginx -t
 docker exec "$nginx_id" nginx -s reload
@@ -87,6 +91,8 @@ for attempt in $(seq 1 60); do
 done
 [[ "$healthy" == true ]]
 docker exec "$postgres_id" psql -X -U fincore -d fincore -Atc "SELECT success FROM flyway_schema_history WHERE version='8'" | grep -qx t
+actual_schema="$(docker exec "$postgres_id" psql -X -U fincore -d fincore -Atc "SELECT max(version::integer) FROM flyway_schema_history WHERE success AND version ~ '^[0-9]+$'")"
+[[ "$actual_schema" == "$(jq -r '.databaseVersion | tostring' release.json)" ]]
 # 先复制内容寻址资源，再原子替换首页；保留旧资源以支持已打开页面和回退。
 if [[ -d web/_next ]]; then cp -a web/_next "$project_dir/infra/nginx/html/"; fi
 for asset in favicon.svg og.png; do

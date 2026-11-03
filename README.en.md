@@ -23,15 +23,16 @@ the public financial application remains Java and PostgreSQL.
 ![FinCore Reliability Lab across business, finance, engineering, leadership, AI, and digital assets](docs/showcase/github-social-preview.jpg)
 
 [Live portfolio (Tencent Cloud)](https://124.223.164.254/) ·
+[Postmortem: missing Kafka topics](docs/postmortems/2026-11-01-kafka-topics-missing.md) ·
+[Alert runbook](docs/runbooks/public-site-alerts.md) ·
 [System architecture](docs/resilient-system-architecture.md) ·
 [Middleware, hot-account and settlement performance](docs/performance/README.md) ·
 [Standalone settlement implementation and verification](docs/performance/settlement-completion.md) ·
 [Leadership playbooks](docs/management/README.md) ·
 [Quality and public-demo hardening](docs/quality-security-hardening-2026-09-05.md) ·
+[Historical public-release acceptance — 2026-09-06](docs/release-acceptance-2026-09-06.md) ·
 [AI benchmark](https://fincore-agent-benchmark.soldierking04d.chatgpt.site) ·
 [Five-minute walkthrough](docs/showcase/demo-walkthrough.md)
-
-If this project helps you understand or verify financial-system reliability, please consider clicking **Star** in the upper-right corner. It helps more developers discover these reproducible failure experiments.
 
 ## Evidence labels first
 
@@ -49,15 +50,15 @@ A [bounded local comparison tool](scripts/performance/README.md) checks three ac
 the existing Kafka entry point and reconciles observed results. Protocol tests, proposed changes and
 unmeasured database capacity are explicitly separated; HTTP acceptance is never presented as settlement completion.
 
-## Decide in 30 seconds
+## Failure experiments and evidence
 
-This is not a diagram-only sample. It is a set of experiments that can run, inject failures, expose operational signals, and verify recovery. The headline results come directly from scenario code and automated checks:
+Runnable scenarios inject failures, expose operational signals, and check recovery. The table lists results supported by scenario code, automated checks, and controlled runs:
 
 | Scenario | Result | Evidence | Meaning |
 |---|---:|---|---|
 | Concurrent correctness during a market crash | `60 = 60` | VERIFIED | 60 authoritative trades, 60 unique sequences, preserved priority and quantity |
 | Duplicate settlement storm | `17 → 1` | VERIFIED | 17 concurrent deliveries create exactly one financial effect |
-| Full customer trading lifecycle | `8 / 8 PASS` | VERIFIED | Customer, KYC, risk, market, account, matching, settlement, and reconciliation |
+| Simulated customer trading flow | `8 / 8 PASS` | VERIFIED | Eight scenario assertions passed; external KYC and market-data services are not connected |
 | Market-crash recovery | `10 / 10 PASS` | VERIFIED | Retries, no liquidity, takeover, disorder, missing/corrupt/ghost data, and repair |
 | Controlled coding-agent evaluation | `54 runs` | OBSERVED | Eight financial-reliability tasks with hidden acceptance and safety vetoes |
 | Automated technology governance | `5 registries` | VERIFIED | Ownership, risk, metrics, adoption, and audit evidence checked by Maven/CI |
@@ -83,13 +84,13 @@ curl -s -X POST http://127.0.0.1:8080/lab/scenarios/market-crash-day
 
 Use `./scripts/full-check.sh` for the complete verification. With JDK 21 but no Docker, start with `./scripts/verify-core.sh`. Good first-reading paths are the [system architecture](docs/resilient-system-architecture.md), [full trading lifecycle](docs/full-trading-lifecycle.md), and [market-crash experiment](docs/market-crash-day.md).
 
-## More than engineering implementation
+## Business and engineering scope
 
-FinCore is also an evidence-bounded technology leadership portfolio, presented after the open-source experiments. It follows the full financial lifecycle from onboarding, KYC, risk, accounts, and market data through bounded admission, matching, clearing, settlement, immutable ledger, and reconciliation, then connects that runtime to product operations, organizational governance, AI adoption, and digital-asset scenarios.
+FinCore's simulated trading flow covers customers, KYC status, risk, accounts, reference prices, bounded admission, matching, clearing, settlement, an immutable ledger, and reconciliation. Supporting documents describe the design and implementation boundaries for product operations, team governance, AI adoption, and digital assets.
 
 | Leadership dimension | What this repository demonstrates | Verifiable evidence |
 |---|---|---|
-| Business and product operations | A complete customer journey with explicit rejection reasons, degradation rules, and operational measures | [Full trading lifecycle](docs/full-trading-lifecycle.md), [product and operations alignment](docs/management/04-product-operations-alignment.md) |
+| Business and product operations | Simulated onboarding, KYC status, risk, accounts, reference prices, and post-trade processing, with explicit rejection reasons, degradation rules, and operational measures | [Full trading lifecycle](docs/full-trading-lifecycle.md), [product and operations alignment](docs/management/04-product-operations-alignment.md) |
 | Financial correctness and risk | Idempotency, balanced journals, state machines, compensation, reconciliation, and auditability | 17 concurrent deliveries create one financial effect; [financial invariants ADR](docs/adr/0001-financial-invariants.md) |
 | Architecture and performance | Java 21, Spring Boot, MyBatis, bounded matching lanes, Kafka, Outbox, epoch fencing, G1/ZGC, Prometheus, and Grafana | 60 trades produce 60 unique sequences; [concurrency and JVM guide](docs/high-concurrency-jvm-tuning.md) |
 | People, delivery, and governance | Talent pipeline, cross-functional decisions, SLO/DR, FinOps, security, vendors, technology radar, and executive communication | [18 responsibility and playbook chapters](docs/management/README.md), [five machine-readable governance registries](governance/README.md) |

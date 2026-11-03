@@ -1,0 +1,104 @@
+# promtool test rules infra/prometheus/alerts.test.yml
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: kafka_consumer_coordinator_assigned_partitions{job="fincore",client_id="a"}
+        values: "8x10"
+      - series: kafka_consumer_coordinator_assigned_partitions{job="fincore",client_id="b"}
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: FinCoreKafkaConsumerNoPartitions
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Kafka 消费者没有分到任何分区
+              runbook: docs/runbooks/public-site-alerts.md#fincorekafkaconsumernopartitions
+  - interval: 1m
+    input_series:
+      - series: up{job="fincore"}
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: FinCoreKafkaConsumerNoPartitions
+        exp_alerts:
+          - exp_labels:
+              job: fincore
+              severity: critical
+            exp_annotations:
+              summary: Kafka 消费者没有分到任何分区
+              runbook: docs/runbooks/public-site-alerts.md#fincorekafkaconsumernopartitions
+  - interval: 1m
+    input_series:
+      - series: kafka_consumer_coordinator_assigned_partitions{job="fincore",client_id="a"}
+        values: "0x10"
+      - series: kafka_consumer_coordinator_assigned_partitions{job="fincore",client_id="b"}
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: FinCoreKafkaConsumerNoPartitions
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FinCoreKafkaConsumerNoPartitions
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Kafka 消费者没有分到任何分区
+              runbook: docs/runbooks/public-site-alerts.md#fincorekafkaconsumernopartitions
+    promql_expr_test:
+      - expr: count(fincore_alert_rules_loaded{rule_group=~"availability|delivery"})
+        eval_time: 6m
+        exp_samples:
+          - labels: '{}'
+            value: 2
+  - interval: 1m
+    input_series:
+      - series: kafka_consumer_coordinator_assigned_partitions{job="fincore",client_id="a"}
+        values: "8x10"
+      - series: fincore_outbox_failed_total{job="fincore"}
+        values: "5x10"
+      - series: fincore_outbox_ready_backlog{job="fincore"}
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FinCoreKafkaConsumerNoPartitions
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: FinCoreOutboxPublishFailing
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: FinCoreOutboxBacklogStuck
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: fincore_outbox_failed_total{job="fincore"}
+        values: "0 0 3 6 9 12 15 18 21 24 27"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: FinCoreOutboxPublishFailing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Outbox 发布失败
+              runbook: docs/runbooks/public-site-alerts.md#fincoreoutboxpublishfailing
+  - interval: 1m
+    input_series:
+      - series: up{job="fincore",instance="app:8080"}
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: FinCoreAppDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: fincore
+              instance: app:8080
+            exp_annotations:
+              summary: 应用指标采集失败
+              runbook: docs/runbooks/public-site-alerts.md#fincoreappdown

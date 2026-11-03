@@ -9,13 +9,32 @@ https://124.223.164.254 {
     tls {
         issuer acme {
             profile shortlived
+            # 固定版本的 IP TLS-ALPN 验证存在标识兼容问题，使用 HTTP 验证。
+            # 公网 80 由 Nginx 的 ACME 专用路径转发到本容器。
+            disable_tlsalpn_challenge
         }
+    }
+
+    # 与页面无关的通用响应头放在最外层。脚本白名单由导出时写入首页 meta。
+    header {
+        defer
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
     }
 
     encode zstd gzip
 
-    reverse_proxy nginx:80 {
+    # 8081仅容器网络内使用；公网HTTP80由Nginx独立跳转，不依赖可伪造的请求头。
+    reverse_proxy nginx:8081 {
         header_up Host {host}
         header_up X-Forwarded-Proto {scheme}
     }
+}
+
+# Caddy 在用户路由之前处理有效 ACME challenge；未知 token 返回 404，避免跳转环。
+http://124.223.164.254 {
+    respond 404
 }

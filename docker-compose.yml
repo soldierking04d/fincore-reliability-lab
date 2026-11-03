@@ -97,6 +97,7 @@ services:
     command: ["--config.file=/etc/prometheus/prometheus.yml"]
     volumes:
       - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus:/etc/prometheus/rules:ro
     ports:
       - "${FINCORE_BIND_ADDRESS:-127.0.0.1}:9090:9090"
     depends_on:
