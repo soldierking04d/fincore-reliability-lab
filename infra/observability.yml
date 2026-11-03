@@ -1,0 +1,7 @@
+# 与application.yml相同的已测试配置，为既有已验证JAR补充GC直方图。
+# 显式additional-location加载；不修改资金、连接池、凭据或数据库迁移。
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        jvm.gc.pause: true

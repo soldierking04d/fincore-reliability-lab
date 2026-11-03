@@ -1,0 +1,10 @@
+# 与现有已验证镜像配套，仅添加运行配置；不能单独运行整个Compose项目。
+services:
+  app:
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/fincore/observability.yml
+    volumes:
+      - ./infra/observability.yml:/etc/fincore/observability.yml:ro
+  prometheus:
+    volumes:
+      - ./infra/prometheus:/etc/prometheus/rules:ro

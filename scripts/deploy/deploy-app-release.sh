@@ -33,6 +33,9 @@ compose=(docker compose --project-name fincore-reliability-lab --project-directo
 if [[ -f "$project_dir/docker-compose.kafka-managed.json" ]]; then
   compose+=(-f "$project_dir/docker-compose.kafka-managed.json")
 fi
+if [[ -f "$project_dir/docker-compose.reviewed-runtime.yml" ]]; then
+  compose+=(-f "$project_dir/docker-compose.reviewed-runtime.yml")
+fi
 app_id="$("${compose[@]}" ps -q app)"
 postgres_id="$("${compose[@]}" ps -q postgres)"
 nginx_id="$("${compose[@]}" ps -q nginx)"
