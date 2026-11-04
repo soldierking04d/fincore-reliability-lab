@@ -13,11 +13,38 @@ java scripts/VerifyTestReports.java
 
 2026-09-03 的 [CI 证据](https://github.com/soldierking04d/fincore-reliability-lab/actions/runs/33762357631)：92 项执行、0 跳过，包括合约 13 项数据库验收。小规模并发/回滚测试不等于生产吞吐认证。
 
-2026-09-06 的当前公网版本使用提交 `79c3032` 的
+2026-09-06 的历史公网版本使用提交 `79c3032` 的
 [CI 33974519478](https://github.com/soldierking04d/fincore-reliability-lab/actions/runs/33974519478)，
 完整执行 152 项测试且无失败、错误或跳过；部署版本和公网验收见
 [质量加固版发布验收](release-acceptance-2026-09-06.md)。此前 V7 首次上线记录仍保留在
 [第一阶段发布验收](release-acceptance-2026-09-03.md)，但不再代表当前线上代码。
+
+## 前后端版本一致性门禁（2026-11-04 起）
+
+标准生产入口仍是 `scripts/deploy/deploy-tencent-cloud.sh`，它调用已接入强制门禁的 `deploy-app-release.sh`。完整发布必须同时交付同一 GitHub main 提交的后端与网页；没有“后端不变，自动改成页面发布”的降级路径。临时手工复制页面不属于此发布流程，也不能报告为完整发布。
+
+`fincore-ci` 新增 `release-bundle` 工作，等待原有五项检查成功。它下载**同一次 CI**验收的 JAR、JUnit 报告和四份恢复证据，核验归档后从当前提交中的网站源码 ZIP 安装锁定依赖，实际运行网站测试、类型检查、生产构建与静态导出。统一制品名为 `fincore-release-bundle`，包括 JAR、完整网页和资料、Dockerfile、版本凭据，以及覆盖全部输入的 SHA-256 清单。
+
+在已登录 GitHub CLI 的开发机准备发行包，不把登录凭据上传服务器：
+
+```bash
+# RUN_ID 是目标 main 的成功 fincore-ci 运行编号；输出必须是尚不存在的新目录。
+python3 scripts/deploy/verify-release.py prepare --run RUN_ID --output /绝对路径/新发行目录
+```
+
+准备工具保留 GitHub 返回的**原始制品 ZIP**和仅含 artifact ID 的收据，并校验、解压全部内容。将整个目录传到服务器私有目录；保持 CI 输入不变。服务器的部署脚本、`verify-release.py` 与兼容性助手须来自同一经审查提交，之后使用固定入口：
+
+```bash
+sudo bash /opt/fincore-reliability-lab/scripts/deploy/deploy-tencent-cloud.sh /绝对路径/新发行目录
+```
+
+发布前门禁读取 GitHub 公开 API，核对当前 main、仓库、工作流路径、push/main、完整提交号、成功状态、执行轮次、artifact ID、有效期及官方 ZIP 摘要。它还逐字节校验解压输入、清单覆盖和前后端来源；仅手改 `release.json`、换入旧 JAR、缺失 JS/手册、重用旧 CI 制品都不能通过。网络或证据缺失时退出失败，不启动修改。
+
+镜像从现有精确运行基镜像离线替换 CI JAR，写入 `org.opencontainers.image.revision` 与 `io.fincore.jar.sha256`。实际 Compose 配置来源、持久卷与运行覆盖全部保留，仅持久更新本项目 app 的精确镜像 ID；其他容器不重建。网页按完整资源清单安装，保留历史哈希资源，首页与版本信息最后替换。
+
+发布后门禁同时核对真实容器的项目身份、不可变镜像 ID、提交标签和 `/app/app.jar` 实际 SHA-256，并从 HTTPS 下载首页、全部 JS/CSS/字体/手册及版本凭据，与 CI 字节逐一匹配；收尾再读 GitHub main。全部通过后才写 `DEPLOYED`，回执保存在 `/opt/fincore-backups/<releaseId>/preflight.json` 与 `postflight.json`。如果 main 在发布期间更新，本次不能标成“最新完整发布”。
+
+上线核验失败触发回退原应用、镜像锁和**所有本次覆盖的网页文件**，并删除本次新增文件；数据库不自动恢复。回退状态与备份保留，不把回退也报告为发布成功。旧应用须兼容现有 V8/V9 资金模型，未知兼容性时停止接单。该门禁只做读取，不触发真实钱包、模型调用或资金写场景；健康、资金链路及容量证据仍按各自验收范围记录。
 
 ## 发行包契约
 
@@ -46,7 +73,7 @@ Broker 暂停故障恢复、数据库还原及 Kafka 持久卷重建套件。四
 保留所有数据，等待 V8 兼容修复版。不能以启动不认识预占的旧版恢复表面可用性。
 数据库备份仅在明确恢复决策下使用，不自动覆盖发布后交易，不删除 V7/V8 表或列。
 
-回退材料保存在发行目录 `backup/`，不可公开提供下载。基础镜像保留本机 ID，未配置自动清理旧镜像或备份。
+回退材料和核验回执保存在 `/opt/fincore-backups/<releaseId>/`，不可公开提供下载。基础镜像保留本机 ID，未配置自动清理旧镜像或备份。
 
 ## 真实展示与边界
 

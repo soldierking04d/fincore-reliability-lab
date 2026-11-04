@@ -29,6 +29,11 @@ jobs:
         run: node --test scripts/performance/settlement-comparison.test.mjs scripts/performance/settlement-database-audit.test.mjs
       - name: Verify deployment and patrol regressions without production calls
         run: node --test scripts/review-regressions.test.mjs
+      - name: Verify release identity and packaging without production calls
+        run: |
+          python3 -B scripts/deploy/test_verify_release.py
+          python3 -B scripts/deploy/build-release-bundle.test.py
+          python3 -B scripts/deploy/deploy-app-release.test.py
   ai-everyday-demo:
     # 确定性演示只验证工作流合同；没有模型调用，不把模板通过率当作模型质量。
     runs-on: ubuntu-latest
@@ -148,4 +153,61 @@ jobs:
         with:
           name: fincore-runtime-evidence
           path: target/runtime-evidence/*.json
+          if-no-files-found: error
+  release-bundle:
+    # 一个 run 的全部门禁通过后，才把实际验收的 JAR 与同提交网站构建成统一发行包。
+    needs: [alert-rules, settlement-evidence-tools, ai-everyday-demo, java-cpp-matching, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: fincore-reliability-lab
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 网站测试引用同级 fincore-reliability-lab；不修改已校验的源码快照来适配 CI 路径。
+          path: fincore-reliability-lab
+      - name: Download this run's verified application
+        uses: actions/download-artifact@v4
+        with:
+          name: fincore-verified-application
+          path: fincore-reliability-lab/target/ci-input/application
+      - name: Download this run's Java test evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: fincore-test-evidence
+          path: fincore-reliability-lab/target/ci-input/test-evidence
+      - name: Download this run's isolated recovery evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: fincore-runtime-evidence
+          path: fincore-reliability-lab/target/ci-input/runtime-evidence
+      - name: Verify and safely extract the committed website source
+        run: python3 -B scripts/deploy/build-release-bundle.py extract-source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: fincore-demo-site/package-lock.json
+      - name: Install locked website dependencies
+        working-directory: fincore-demo-site
+        run: npm ci
+      - name: Verify website tests and types
+        working-directory: fincore-demo-site
+        run: |
+          npm test
+          npx --no-install tsc --noEmit
+      - name: Build and export the production website
+        working-directory: fincore-demo-site
+        run: |
+          npm run build
+          node scripts/export-cloud.mjs worker: outputs/cloud-web
+      - name: Assemble the verified full-stack release
+        run: python3 -B scripts/deploy/build-release-bundle.py build
+      - name: Retain the complete release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fincore-release-bundle
+          path: fincore-reliability-lab/target/release-bundle/
+          include-hidden-files: true
           if-no-files-found: error

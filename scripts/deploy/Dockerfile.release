@@ -1,6 +1,10 @@
 ARG FINCORE_RUNTIME_BASE
 FROM ${FINCORE_RUNTIME_BASE}
+ARG FINCORE_SOURCE_COMMIT
+ARG FINCORE_JAR_SHA256
 WORKDIR /app
 COPY app.jar /app/app.jar
+LABEL org.opencontainers.image.revision="${FINCORE_SOURCE_COMMIT}" \
+      io.fincore.jar.sha256="${FINCORE_JAR_SHA256}"
 # 基础镜像传入本机运行中镜像的精确 ID，保留 Java 21 和 JVM 启动环境。
 # 只替换 CI 已验收的包，不重新构建数据库/Kafka，不拉取 latest。
