@@ -19,7 +19,7 @@ jq -e '.tests.failed == 0 and .tests.errors == 0 and .tests.skipped == 0 and .te
   and .runtimeEvidence.httpLoad == true and .runtimeEvidence.brokerRecovery == true
   and .runtimeEvidence.databaseRestore == true and .runtimeEvidence.kafkaVolumeMigration == true
   and (.backendCommit | test("^[0-9a-f]{40}$")) and .backendCommit == .frontendCommit
-  and (.databaseVersion | tostring) == "9"' release.json >/dev/null
+  and (.databaseVersion | tostring) == "10"' release.json >/dev/null
 release_id="$(jq -r .releaseId release.json)"
 [[ "$release_id" =~ ^[a-zA-Z0-9-]+$ ]] || exit 2
 source_commit="$(jq -r .backendCommit release.json)"

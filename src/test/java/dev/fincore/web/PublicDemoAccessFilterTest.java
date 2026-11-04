@@ -58,6 +58,23 @@ class PublicDemoAccessFilterTest {
         assertEquals(403, invoke(filter, "POST", "/api/settlements", ADMIN_TOKEN + "-wrong"));
     }
 
+    /** 互动沙盒仅开放三个固定形状；会话能力令牌仍由沙盒控制器和服务独立校验。 */
+    @Test
+    void sandboxRouteDoesNotOpenArbitraryLabWrites() throws ServletException, IOException {
+        PublicDemoAccessFilter filter = new PublicDemoAccessFilter(ADMIN_TOKEN);
+        String base = "/lab/exchange-sandbox/sessions";
+        String session = base + "/01234567-89ab-4cde-8fab-0123456789ab";
+        assertEquals(200, invoke(filter, "POST", base, null));
+        assertEquals(200, invoke(filter, "GET", session, null));
+        assertEquals(200, invoke(filter, "POST", session + "/commands", null));
+        assertEquals(403, invoke(filter, "GET", base, null));
+        assertEquals(403, invoke(filter, "POST", session + "/settle", null));
+        assertEquals(403, invoke(filter, "POST", session, null));
+        assertEquals(403, invoke(filter, "DELETE", session, null));
+        assertEquals(403, invoke(filter, "GET", session + "/commands", null));
+        assertEquals(403, invoke(filter, "POST", base + "/not-a-session/commands", null));
+    }
+
     /** 执行一次过滤并返回最终 HTTP 状态。 */
     private static int invoke(PublicDemoAccessFilter filter, String method, String path, String token)
         throws ServletException, IOException {

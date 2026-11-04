@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -58,6 +59,18 @@ public class PublicDemoAccessFilter extends OncePerRequestFilter {
         "/actuator/health",
         "/actuator/prometheus"
     );
+    /** 隔离操作台只有创建、查询和提交意图三种入口；不开放任意 lab 子路径。 */
+    private static final String SANDBOX_BASE = "/lab/exchange-sandbox/sessions";
+    /** 子路径只用于精确形状检查，不能开放父级 lab 目录。 */
+    private static final String SANDBOX_PREFIX = SANDBOX_BASE + "/";
+    /** UUID 只是路由形状；资源访问仍须校验独立的高熵会话能力令牌。 */
+    private static final String SESSION_ID_PATTERN =
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+    /** 启动时编译，避免轮询时反复解析正则表达式。 */
+    private static final Pattern SANDBOX_READ = Pattern.compile(SANDBOX_BASE + "/" + SESSION_ID_PATTERN);
+    /** 命令参数在沙盒域校验，路径绝不能变成公共调账或直接交割入口。 */
+    private static final Pattern SANDBOX_COMMAND = Pattern.compile(
+        SANDBOX_BASE + "/" + SESSION_ID_PATTERN + "/commands");
     /** 仅保存在内存中的管理令牌字节。 */
     private final byte[] adminToken;
 
@@ -108,6 +121,14 @@ public class PublicDemoAccessFilter extends OncePerRequestFilter {
     private static boolean isAnonymousRequestAllowed(HttpServletRequest request) {
         String method = request.getMethod();
         String path = request.getRequestURI();
+        if (SANDBOX_BASE.equals(path)) {
+            return HttpMethod.POST.matches(method);
+        }
+        if (path.startsWith(SANDBOX_PREFIX)) {
+            return ((HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method))
+                && SANDBOX_READ.matcher(path).matches())
+                || (HttpMethod.POST.matches(method) && SANDBOX_COMMAND.matcher(path).matches());
+        }
         // 访问日志只开放这个精确写入口，不允许匿名查询、探测子路径或批量导出。
         if (ANALYTICS_PATH.equals(path) || path.startsWith(ANALYTICS_PREFIX)) {
             return HttpMethod.POST.matches(method) && PAGE_VIEW_PATH.equals(path);

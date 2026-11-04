@@ -17,11 +17,11 @@ function run(script,body,status='200',exit='0'){
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
 
-test('只允许已审查的V8/V9资金模型兼容，未知版本保持关闭',()=>{
+test('只允许已审查的V8/V9/V10资金模型兼容，未知版本保持关闭',()=>{
   const helper=join(root,'scripts/deploy/schema-compatibility.sh');
-  for(const value of ['8','9','7','10','unknown','08','8;exit 0']){
+  for(const value of ['8','9','10','7','11','unknown','08','8;exit 0']){
     const result=spawnSync('/bin/bash',['-c','source "$1"; fincore_schema_compatible "$2"','test',helper,value]);
-    assert.equal(result.status,['8','9'].includes(value)?0:1,value);
+    assert.equal(result.status,['8','9','10'].includes(value)?0:1,value);
   }
 });
 

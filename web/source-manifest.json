@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-04T04:47:45.703Z",
+  "generatedAt": "2026-11-04T05:43:33.583Z",
   "sourceBaseCommit": "40bf2ad3b9f822415d2b18c8a03cbf3fd32d4062",
   "workingTreeSnapshot": true,
   "sourceArchive": "fincore-demo-site-source.zip",
-  "archiveSha256": "3d3e8ff2b7e88628527a2adfd752c2cc514625b89a4ef42ba0054131df176a23",
-  "sourceTreeSha256": "0527c0278b3f2be5d3677f5c2e907bb924fa7d30a97e29d512cce0778803ec68",
+  "archiveSha256": "a3cdc3f88e6a35acf906ddfe3a27d93ba51ad8fa5cac5ef5cc12870f2000949a",
+  "sourceTreeSha256": "ea989b52892ca16f11ba14537bce0d6a30a2cc317ad5222e66609cf619d8658a",
   "files": {
     ".gitignore": "8ff8669e5f7e3a3ba1636e9f791351c4d7d23742598257fa7c23e24d90d967b6",
     ".openai/hosting.json": "d1f99885feba95dd6220693e1d60b0a73e40d01f5e953106003a11a1c0bd9475",
@@ -14,8 +14,9 @@
     "app/api/fincore/metrics/route.ts": "cc8a7d40af45ff6d29516d78ce71a3b8e2d3e4e2141267a0ce25c4f6e95bad6e",
     "app/api/fincore/scenario/route.ts": "177c75afcebd9919906c8c02ed18ad95d7a1a91aa427d840cd1e073fb87d1cdb",
     "app/api/fincore/trading-lifecycle/route.ts": "3e1dbdfd0987966b7b323ca92d0bcf3dcd282802183a34002b5d2893733838c3",
+    "app/exchange-live-sandbox.css": "b60172fbf51d55a7992b0be5de2471b39d576f472932bb78acefcda38efe2c04",
     "app/exchange-system.css": "5162d01a6fc5db15620a19892d11901744e4a2513c5e51ceb01e5f3ac4c8b8eb",
-    "app/globals.css": "0c8aef18ef882914caa3eb59f93878818636518152494b84f8d3d7114fe33487",
+    "app/globals.css": "7059a1fbdacc42a931f4a2638afc21ce01e0bd21220b7a7d58756c7b919e7a17",
     "app/layout.tsx": "763eea45b980146f76ca794bb94bcc4ad8d32c0dea776c08eacbf5cd9623fd1f",
     "app/page.tsx": "13ea06e1efa6ea863ddc919b828325b4aa2ead163b1eacc6f381391883c3e308",
     "components.json": "9928283696d86836422959a2c520df83a718d31ffbcab533a14ca8dca2c8d475",
@@ -28,7 +29,8 @@
     "components/developer-ai-delivery.tsx": "5cdda60c71ff661ffebaa4b91f94865dac17ddb82fd3456e820466abfe273135",
     "components/developer-code-evidence.tsx": "bcd28e1f675b1abbff84d5941b22ec2421949c5b9145314a2f20ce736725f94a",
     "components/exchange-coverage-lab.tsx": "cfa8bb1e79bdc1635364b1128c82586db4bcc277bc08781d3d478c21ea4cd304",
-    "components/exchange-system.tsx": "2a9f51774fa17a93bf13485bc3a892e8b928fe94c9f4ee884e1489557db9a06e",
+    "components/exchange-live-sandbox.tsx": "db99ae9795caa19479768a85399735025cb023c43a166f92aa109d870e4f74de",
+    "components/exchange-system.tsx": "08013e23d9b6fe08993f018c1cd345fa7520dce3c7ffdb6d02b5cb8adbf42c04",
     "components/industry-cases.tsx": "2bb7cb9fa1a7aba34274f96e226e23d9f0b558292dd9e28a42722c5931eca85d",
     "components/java-cpp-migration.tsx": "6c3e639863fec7862ca509f79715090ba41ea047ff5b001ba528d92bcac19d88",
     "components/knowledge-chapter.tsx": "56c8d19256fbf54b8f116f24f26616a5603352d9b57dea45f39351369ebc3f2b",
@@ -111,6 +113,7 @@
     "components/ui/toggle.tsx": "6bf41d6f6ffe602c3e28274a82ac029e6ee1331ba3c670a6d814048e1823cc28",
     "components/ui/tooltip.tsx": "b86e51969931c3d62e88d0bdacd1cd8219105dc6d6b6a588a80011bf92e987cd",
     "components/visitor-analytics.tsx": "34ff936324c1ef98204d4915ba6d28dacf413744d06d02baaf233ad1be5bc9d9",
+    "hooks/use-exchange-sandbox.ts": "6969ad32e34edaeac4b799eca6f01d178a470887dfe5dfbeb60291df67237aa3",
     "hooks/use-mobile.ts": "710242f4225d5edc0256133ad64e44a4668f2e7d71b915d972046beaf562cdd6",
     "hooks/use-scenario-run.ts": "232b0ac047f0a057ac425a5ee1f61a42b915b7d13c9323b2b24af995bd2b432e",
     "lib/ai-company-workflow.ts": "4a8499496debc076d54855cc58f1c619b1b2e093f843c7185cb0ea912b739ee9",
@@ -118,13 +121,15 @@
     "lib/deployment-status.ts": "95945a8a5009425d52f72b0b97e8e84eee94d29e25115065545fbc9cc7382147",
     "lib/developer-ai-cases.ts": "df30f7cd4a66f04042c7bcfd8dcb2e714cc1410f2b47a7e854cc79dc9f3584d6",
     "lib/exchange-journey-model.ts": "dc9b0391fbc8e3b8bae4305a01a516cf33ce4ff974d059047471ccb17a022256",
-    "lib/exchange-system-diagrams.ts": "720806316cf14bc24fbf62870afe362897eeb0c34abb7a771c8b324ec2b4d234",
-    "lib/exchange-system-domains.ts": "162a35a6b8b6ad23d0b487bdb40ac9e1fd1be6d66a153aec4c9f1e72599f65bb",
+    "lib/exchange-sandbox-client.ts": "290f1a8691d7733f633fddce8e376e43ad2e41a14de3720833cb1cb78dd6b5bd",
+    "lib/exchange-sandbox-contract.ts": "01b39c2028a94827fbd89bf0094f80438379c5f2928d5a0a2c654f6fbec23d18",
+    "lib/exchange-system-diagrams.ts": "4a3e0036fd084ba9b9366a0ca8181a4244cd1fa31fbc91dbf1c83dfc68c7b18b",
+    "lib/exchange-system-domains.ts": "38f138b66fee19a9c4c98b5e7cda9270222bbca54611fc4389c1dd585ae3367d",
     "lib/java-cpp-evidence.json": "c3ae6c1c6b173d69318290dec0034ef3e666004a300902fa3852c053be5e2c11",
     "lib/live-metrics.ts": "1f03f25848e0ebace4d58d19bcdd2ecf5e8dc05c364d4bb1d74ac6db86b3c213",
     "lib/performance-details.ts": "ff8c273e317d0318ab5dc07a9d54ffb6017e3490660f5e1ee3fd8b95760db286",
     "lib/portfolio-topics.ts": "3b338d8d0a776b2088387050e0b106947cef4fe5961a67fbafb5f6ef4985c0c8",
-    "lib/project-stats.json": "c1405e2a067e106211538efdaa7ffaf0445780906366ff793dd9bce3e1e0723d",
+    "lib/project-stats.json": "7a103d2c241a823ae8fa976e9849aa34845287875bbff501ab5bb689fde5e7b4",
     "lib/requirements-test-workflow.ts": "80a630f6f8c0a2d1d1a2ac7c4f766e9935e0569eb66a23e2fc894b8a60431cf6",
     "lib/scenario-contract.ts": "ffb862575372145b70fb559b57e6d369032483ae1673565d240d7586d5675e3b",
     "lib/transaction-modules.ts": "8cd835551c6e12b3c10e88c83bcd7d749ebfbb1cd3c17dbde62bc13dbb596e1a",
@@ -206,7 +211,7 @@
     "public/trading-boundaries/source.zip": "ffbb36766368f20f68096e23efac778d45d5a1768f17c4d44fb7210195d73de5",
     "public/trading-boundaries/transaction-boundaries-playbook.md": "708766d1e0bb60b06ae57ea946d9fd99f6e14af05ed247466bd94b73e00e9d1d",
     "scripts/export-cloud.mjs": "c3adb58aeb81eff144dc08b8eea9465453869f53c459f2e1a398d5c5f71243c1",
-    "scripts/preview-review.mjs": "1de647d71440365bcdce435101cbf266cea8f56d8fe22a678abf7bdee8bbecbd",
+    "scripts/preview-review.mjs": "2aa9234b528ce748c255c2ee829fbac6fb4846f4272cf4e92518867c2c9a3968",
     "scripts/sync-ai-delivery-evidence.mjs": "6e07ad567e2670ae77bf99f1a0affe91758c3f96225f8c6060a1e238affd5a32",
     "scripts/sync-authority-boundaries.mjs": "adc07343641d6258c915e23a7984e8aa66e830c3357d3d0838c5c9ba99bc1b2e",
     "scripts/sync-operations.mjs": "44c842ec67d6365c0010a3f0e9230b1098b3c75900e99c7d04ddfd178eab302c",
@@ -220,6 +225,7 @@
     "tests/developer-ai.test.ts": "8e38c59105e227ef5aed7eee93f4f92f16565478315ad5239c8bd8f148134c5f",
     "tests/exchange-coverage-content.test.ts": "f3a3958865e28e270d31b6822240d699899d892232e24cf940f1bc892750a323",
     "tests/exchange-journey-model.test.ts": "270f7b0113e0e2ca882864ca805858e72c18ff3b0a2cc47578e88b200af7ac33",
+    "tests/exchange-sandbox.test.ts": "bffc3c96c54a6e891a5c997fdf25a758d173e06ae8eb2231d2a36e538b855871",
     "tests/exchange-system.test.ts": "55543bdbccaf3cc8a94389ba7d235dde188fb44972969b2a505326f25ce7b843",
     "tests/industry-cases-content.test.ts": "7fa9706f90abecde4fb39e8a540f8513ec47a06c7d10e017c37f1ae30415b5aa",
     "tests/low-latency-content.test.ts": "eec886dc4cb59e3f5dd889378ddab87f91bb5b2c4950e42eb81bc7f619c17dc3",
@@ -240,7 +246,7 @@
     "vite.config.ts": "3c028e727dde6c92022197ba7241a424ccd1e3d335f1f46cc9bbf91a8a3a968c"
   },
   "verification": {
-    "reviewExport": "outputs/exchange-system-20261104",
+    "reviewExport": "outputs/live-exchange-20261104",
     "publicFilesMatched": 72,
     "evidenceSourcesMatched": 23,
     "operationsSourceSha256": {
@@ -248,7 +254,7 @@
       "docs/runbooks/public-site-alerts.md": "f142565ca3b350e8d7ee26b2d74a3648317579263a8a7ba23e181a8766e408dd",
       "infra/prometheus/alerts.yml": "4bd3b16d691af1d9e7ca260b37cd1df5005ca26401ec7eb9a7685147045fc1f9"
     },
-    "reviewedIndexSha256": "9b50eec697f5c751783aa8561cc47bf9a66dfca5e1e475db81c6517495e6bacb"
+    "reviewedIndexSha256": "9e7c6bb0e37a7058ed66f94159c36b9ca230cdcd262a9f2a87dfe1cd9de199f6"
   },
   "scope": "Public website source snapshot. Local state, private material, credentials, dependencies and build outputs excluded."
 }

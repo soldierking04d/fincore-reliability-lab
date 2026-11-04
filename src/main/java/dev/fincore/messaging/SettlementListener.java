@@ -11,9 +11,11 @@ import dev.fincore.domain.SpotDeliveryCommand;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -46,6 +48,8 @@ public class SettlementListener {
     private final WorkerLeaseManager leases;
     /** 付款账户到 Worker 分片的路由器。 */
     private final ShardRouter router;
+    /** 可选隔离产品处理器；非 lab 环境为空，不扩大原结算职责。 */
+    private final List<FinancialCommandHandler> extensions;
     /** 当前 Worker 唯一标识。 */
     private final String workerId;
     /** 当前正在执行的结算消息数。 */
@@ -53,11 +57,21 @@ public class SettlementListener {
     /** 计时使用同一个注册表时钟，标签只允许固定业务类型、阶段和结果。 */
     private final MeterRegistry registry;
 
+    /** 原产品的直接构造保留给隔离单元测试，Spring 使用下方完整注入入口。 */
+    public SettlementListener(SettlementService service, WorkerLeaseManager leases,
+                              int shardCount, String workerId, MeterRegistry registry,
+                              SpotDeliveryService spot) {
+        this(service, leases, shardCount, workerId, registry, spot, List.of());
+    }
+
     /** 创建结算消息消费者。 */
+    @Autowired
     public SettlementListener(SettlementService service, WorkerLeaseManager leases,
                               @Value("${fincore.worker.shard-count:8}") int shardCount,
                               @Value("${fincore.worker.id:${HOSTNAME:local-worker}}") String workerId,
-                              MeterRegistry registry, SpotDeliveryService spot) {
+                              MeterRegistry registry, SpotDeliveryService spot,
+                              List<FinancialCommandHandler> extensions) {
+        this.extensions = List.copyOf(extensions);
         this.service = service;
         this.spot = spot;
         this.leases = leases;
@@ -86,16 +100,22 @@ public class SettlementListener {
         String outcome = "failure";
         try {
             Object command = record.value();
+            FinancialCommandHandler extension = extension(command);
             type = command instanceof SettlementCommand ? "settlement"
-                : command instanceof SpotDeliveryCommand ? "spot" : "unsupported";
+                : command instanceof SpotDeliveryCommand ? "spot"
+                : extension == null ? "unsupported" : extension.kind();
             int shardId = timedStage(type, "routing", () -> shardFor(command));
             FenceToken fence = timedStage(type, "lease", () -> leases.currentFence(shardId, workerId));
             timedStage(type, "transaction", () -> {
                 try {
                     if (command instanceof SettlementCommand settlement) {
                         service.settle(settlement, fence);
+                    } else if (command instanceof SpotDeliveryCommand delivery) {
+                        spot.settle(delivery, fence);
+                    } else if (extension != null) {
+                        extension.settle(command, fence);
                     } else {
-                        spot.settle((SpotDeliveryCommand) command, fence);
+                        throw new IllegalArgumentException("unsupported financial command type");
                     }
                     return null;
                 } catch (FenceRejectedException exception) {
@@ -123,7 +143,21 @@ public class SettlementListener {
         if (command instanceof SpotDeliveryCommand delivery) {
             return spot.shardFor(delivery.tradeId());
         }
+        FinancialCommandHandler handler = extension(command);
+        if (handler != null) {
+            return router.shardFor(handler.shardKey(command));
+        }
         throw new IllegalArgumentException("unsupported financial command type");
+    }
+
+    /** 产品处理器由应用注册，不根据客户端字段、异常文案或请求参数选择结算服务。 */
+    private FinancialCommandHandler extension(Object command) {
+        for (FinancialCommandHandler handler : extensions) {
+            if (handler.supports(command)) {
+                return handler;
+            }
+        }
+        return null;
     }
 
     /** 每个阶段的失败独立计时，不使用账户、成交、消息编号或异常文案作标签。 */

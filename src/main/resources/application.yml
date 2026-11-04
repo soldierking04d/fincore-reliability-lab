@@ -73,6 +73,8 @@ spring:
   flyway:
     enabled: true
 mybatis:
+  # 与隔离数据库验收使用同一 UUID 原生类型映射，防止仅测试装配成功而正式应用无法启动。
+  type-handlers-package: dev.fincore.infrastructure.persistence.type
   configuration:
     # 记录类型使用构造器参数名映射，避免依赖字段声明顺序。
     arg-name-based-constructor-auto-mapping: true

@@ -3,6 +3,7 @@ package dev.fincore.messaging;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.fincore.domain.SpotDeliveryCommand;
+import dev.fincore.domain.SandboxDeliveryCommand;
 import dev.fincore.infrastructure.concurrent.ConcurrencyProperties;
 import dev.fincore.infrastructure.persistence.mapper.OutboxMapper;
 import io.micrometer.core.instrument.Counter;
@@ -59,6 +60,8 @@ public class OutboxPublisher {
     private final KafkaTemplate<String, Object> kafka;
     /** 结算事件 Topic。 */
     private final String settlementTopic;
+    /** 可执行结算命令 Topic，与只读结算事件分开。 */
+    private final String commandTopic;
     /** 撮合事件 Topic。 */
     private final String matchingTopic;
     /** 成交驱动双资产交割命令 Topic。 */
@@ -84,13 +87,24 @@ public class OutboxPublisher {
     /** 整批发布耗时。 */
     private final Timer batchTimer;
 
+    /** 测试与已有内部调用保持兼容；生产构造使用显式命令 Topic。 */
+    public OutboxPublisher(OutboxMapper mapper, KafkaTemplate<String, Object> kafka,
+                           String events, String matching, String spot, String publisher,
+                           ConcurrencyProperties properties, MeterRegistry registry, ObjectMapper json) {
+        this(mapper, kafka, events, matching, spot, publisher, properties, registry, json,
+            "settlement.commands.v1");
+    }
+
     /** 创建 Outbox 发布器并注入 Topic 与 Worker 标识。 */
+    @org.springframework.beans.factory.annotation.Autowired
     public OutboxPublisher(OutboxMapper outboxMapper, KafkaTemplate<String, Object> kafka,
                            @Value("${fincore.kafka.outbox-topic}") String settlementTopic,
                            @Value("${fincore.kafka.matching-topic}") String matchingTopic,
                            @Value("${fincore.kafka.spot-topic:spot.delivery.commands.v1}") String spotTopic,
                            @Value("${fincore.worker.id:${HOSTNAME:local-worker}}") String publisherId,
-                           ConcurrencyProperties properties, MeterRegistry registry, ObjectMapper json) {
+                           ConcurrencyProperties properties, MeterRegistry registry, ObjectMapper json,
+                           @Value("${fincore.kafka.settlement-topic}") String commandTopic) {
+        this.commandTopic = commandTopic;
         this.outboxMapper = outboxMapper;
         this.kafka = kafka;
         this.settlementTopic = settlementTopic;
@@ -142,8 +156,11 @@ public class OutboxPublisher {
             CompletableFuture<SendResult> future;
             try {
                 boolean delivery = "SPOT_DVP_REQUESTED".equals(event.eventType());
-                Object payload = delivery ? deliveryCommand(event.payload()) : event.payload();
-                future = kafka.send(delivery ? spotTopic : topic, event.aggregateId(), payload)
+                boolean sandbox = "EXCHANGE_SANDBOX_DELIVERY_REQUESTED".equals(event.eventType());
+                Object payload = delivery ? deliveryCommand(event.payload())
+                    : sandbox ? sandboxCommand(event.payload()) : event.payload();
+                String destination = delivery ? spotTopic : sandbox ? commandTopic : topic;
+                future = kafka.send(destination, event.aggregateId(), payload)
                     .handle((result, exception) -> new SendResult(event.eventId(), exception));
             } catch (RuntimeException exception) {
                 future = CompletableFuture.completedFuture(new SendResult(event.eventId(), exception));
@@ -202,6 +219,15 @@ public class OutboxPublisher {
             return json.readValue(payload, SpotDeliveryCommand.class);
         } catch (JsonProcessingException exception) {
             throw new IllegalArgumentException("invalid persisted delivery command", exception);
+        }
+    }
+
+    /** 隔离交易命令也必须恢复类型头，解析失败保留 Outbox 重试，不能假装已投递。 */
+    private SandboxDeliveryCommand sandboxCommand(String payload) {
+        try {
+            return json.readValue(payload, SandboxDeliveryCommand.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("invalid persisted sandbox command", exception);
         }
     }
 

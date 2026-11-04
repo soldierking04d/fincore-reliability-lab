@@ -21,7 +21,7 @@ REQUIRED_SUITES = {
         "TradingLifecycleIntegrationTest", "TradeReliabilityIntegrationTest", "FeeAggregationIntegrationTest",
         "LabScenarioIntegrationTest", "SpotFundsIntegrationTest", "SpotDeliveryKafkaIntegrationTest",
         "KafkaVolumeRecoveryIntegrationTest", "SettlementCorrectnessPostgresTest",
-        "SpotDeliveryMetricsPostgresTest", "WebsitePageVisitPostgresTest",
+        "SpotDeliveryMetricsPostgresTest", "WebsitePageVisitPostgresTest", "ExchangeSandboxIntegrationTest",
     )
 }
 
@@ -226,7 +226,7 @@ def build_bundle(repo, application_dir, test_dir, runtime_dir, web_dir, output):
         "provenance": {"workflowPath": ".github/workflows/ci.yml", "runId": run_id,
                        "runAttempt": attempt, "sourceCommit": commit},
         "ciUrl": "https://github.com/%s/actions/runs/%d" % (REPOSITORY, run_id),
-        "databaseVersion": "9", "tests": tests, "runtimeEvidence": runtime, "webAssets": web_assets,
+        "databaseVersion": "10", "tests": tests, "runtimeEvidence": runtime, "webAssets": web_assets,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".fincore-bundle-", dir=str(output.parent)))
