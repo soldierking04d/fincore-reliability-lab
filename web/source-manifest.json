@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-03T17:01:40.335Z",
+  "generatedAt": "2026-11-04T03:59:46.457Z",
   "sourceBaseCommit": "40bf2ad3b9f822415d2b18c8a03cbf3fd32d4062",
   "workingTreeSnapshot": true,
   "sourceArchive": "fincore-demo-site-source.zip",
-  "archiveSha256": "16f1615da3f284cf6a77e8508b05b4606b770b50a0098e862f2c981bbc0fe79d",
-  "sourceTreeSha256": "e42d2096dcf469fb1a6a68d001d17084907f92684367dbbce755ad49a18c5bdf",
+  "archiveSha256": "69f1d574e2f4566e4d64f488476d44b4799f986dc96cc75c94b2ac6625a9f577",
+  "sourceTreeSha256": "420d4974545edfe0721ec68e381b4fe6872320846bb06192681d3e404b0bb582",
   "files": {
     ".gitignore": "8ff8669e5f7e3a3ba1636e9f791351c4d7d23742598257fa7c23e24d90d967b6",
     ".openai/hosting.json": "d1f99885feba95dd6220693e1d60b0a73e40d01f5e953106003a11a1c0bd9475",
@@ -16,13 +16,14 @@
     "app/api/fincore/trading-lifecycle/route.ts": "3e1dbdfd0987966b7b323ca92d0bcf3dcd282802183a34002b5d2893733838c3",
     "app/globals.css": "fef629556b7156d784025a9da8ff7258b123507fd92e98dff1b1d8a27e9c5896",
     "app/layout.tsx": "763eea45b980146f76ca794bb94bcc4ad8d32c0dea776c08eacbf5cd9623fd1f",
-    "app/page.tsx": "cc278c32d166cce8ee7d857a645c8fed1710da71adcc846601ace000f9a1e33c",
+    "app/page.tsx": "cba9cbfc068affe30feea5a250454457d8df46cf898efda0bb7934a042441532",
     "components.json": "9928283696d86836422959a2c520df83a718d31ffbcab533a14ca8dca2c8d475",
     "components/agent-implementation.tsx": "279c2e6a5d888a0eec54d9ea21d681f91ce788e36d11bbc43401e10c8e02cbce",
     "components/ai-company-delivery.tsx": "c22301e718a47e5907730474a7c4979b3e69f7abdbeb02e741e17e2ba69961b4",
     "components/ai-delivery-evidence.tsx": "14aff7ca9e45a2c57eaaea3add73c2d006493f60578171beca124a3ec24d403c",
     "components/boundary-execution-player.tsx": "557f2e4c0e77e24da0d5e80af6f5648053ce2fdcb359ef5883e15b0b4696bb0c",
     "components/deferred-replay-chart.tsx": "c405a41839f0cbcd8a368c225d88f815112916b6710caa11915a64edf1f504c6",
+    "components/deployment-footer.tsx": "22b7e85a86fb001ee6650bcd076db6ed258fcc2f17c4a3008104e0b97ba323d1",
     "components/developer-ai-delivery.tsx": "5cdda60c71ff661ffebaa4b91f94865dac17ddb82fd3456e820466abfe273135",
     "components/developer-code-evidence.tsx": "bcd28e1f675b1abbff84d5941b22ec2421949c5b9145314a2f20ce736725f94a",
     "components/exchange-coverage-lab.tsx": "cfa8bb1e79bdc1635364b1128c82586db4bcc277bc08781d3d478c21ea4cd304",
@@ -112,6 +113,7 @@
     "hooks/use-scenario-run.ts": "232b0ac047f0a057ac425a5ee1f61a42b915b7d13c9323b2b24af995bd2b432e",
     "lib/ai-company-workflow.ts": "4a8499496debc076d54855cc58f1c619b1b2e093f843c7185cb0ea912b739ee9",
     "lib/authority-technical.ts": "b2f0bf55232b5b754a0911d59e6e6c3c17f246b5752a4f27e3b4983fe8ea4177",
+    "lib/deployment-status.ts": "95945a8a5009425d52f72b0b97e8e84eee94d29e25115065545fbc9cc7382147",
     "lib/developer-ai-cases.ts": "df30f7cd4a66f04042c7bcfd8dcb2e714cc1410f2b47a7e854cc79dc9f3584d6",
     "lib/java-cpp-evidence.json": "c3ae6c1c6b173d69318290dec0034ef3e666004a300902fa3852c053be5e2c11",
     "lib/live-metrics.ts": "1f03f25848e0ebace4d58d19bcdd2ecf5e8dc05c364d4bb1d74ac6db86b3c213",
@@ -209,6 +211,7 @@
     "scripts/verify-public-content.mjs": "d180c62ae3a8b69c4e4ad21a53a4a06bf3becb559e558365873ded2b16967024",
     "tests/ai-company-workflow.test.ts": "cf008bdf2725f9568138c7340d4caf16e6ad1d54745735e5b5a300e4a4c8f1cb",
     "tests/ai-delivery-evidence.test.ts": "2eb898a569a3d4481eef5dd996d7bb1b440eac30476c244875d2000b7dcf52fc",
+    "tests/deployment-status.test.ts": "4dc37f42c4809fdcae475c166706d13758810fbb276a4a575bd5f029c521bd31",
     "tests/developer-ai.test.ts": "8e38c59105e227ef5aed7eee93f4f92f16565478315ad5239c8bd8f148134c5f",
     "tests/exchange-coverage-content.test.ts": "f3a3958865e28e270d31b6822240d699899d892232e24cf940f1bc892750a323",
     "tests/industry-cases-content.test.ts": "7fa9706f90abecde4fb39e8a540f8513ec47a06c7d10e017c37f1ae30415b5aa",
@@ -230,7 +233,7 @@
     "vite.config.ts": "3c028e727dde6c92022197ba7241a424ccd1e3d335f1f46cc9bbf91a8a3a968c"
   },
   "verification": {
-    "reviewExport": "outputs/review-20261104",
+    "reviewExport": "outputs/footer-20261104",
     "publicFilesMatched": 72,
     "evidenceSourcesMatched": 23,
     "operationsSourceSha256": {
@@ -238,7 +241,7 @@
       "docs/runbooks/public-site-alerts.md": "f142565ca3b350e8d7ee26b2d74a3648317579263a8a7ba23e181a8766e408dd",
       "infra/prometheus/alerts.yml": "4bd3b16d691af1d9e7ca260b37cd1df5005ca26401ec7eb9a7685147045fc1f9"
     },
-    "reviewedIndexSha256": "6c29a08fee38449425a66f80107fb5dbda7076dffba98a4b01224a92e9763a1e"
+    "reviewedIndexSha256": "46f62811eea06397cce7194e5d3f0434b90ebb26189ae1c634bf5f69679f8a54"
   },
   "scope": "Public website source snapshot. Local state, private material, credentials, dependencies and build outputs excluded."
 }

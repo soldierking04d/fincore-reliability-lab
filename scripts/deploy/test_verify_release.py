@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from datetime import datetime, timezone, timedelta
 import zipfile
 
 spec = importlib.util.spec_from_file_location('gate', Path(__file__).with_name('verify-release.py'))
@@ -227,6 +228,58 @@ class ReleaseGateTests(unittest.TestCase):
                 patch.object(gate, 'validate_online_files', return_value=4):
             with self.assertRaisesRegex(gate.GateError, '发布期间 GitHub main 已更新'):
                 gate.postflight(self.root, image['Id'], self.root / 'web', 'https://demo.invalid', advancing)
+
+    def status_receipt(self, now):
+        return {'status': 'verified', 'commit': self.commit,
+                'jarSha256': self.release['backendJarSha256'], 'ciRunId': 123, 'ciRunAttempt': 2,
+                'httpsFilesMatched': 4, 'verifiedAt': (now - timedelta(seconds=1)).isoformat()}
+
+    def test_footer_snapshot_uses_real_publication_time_and_exact_ci_attempt(self):
+        self.release['releaseId'] = 'ci-123-aaaaaaa'
+        now = datetime(2026, 11, 4, 4, 30, 1, tzinfo=timezone.utc)
+        receipt = self.status_receipt(now)
+        body = gate.deployment_snapshot(self.release, receipt, now)
+        self.assertEqual(body['publishedAt'], now.isoformat())
+        self.assertEqual(body['verifiedAt'], receipt['verifiedAt'])
+        self.assertNotEqual(body['publishedAt'], receipt['verifiedAt'])
+        self.assertEqual(body['ci']['url'], 'https://github.com/' + gate.REPOSITORY + '/actions/runs/123/attempts/2')
+        self.assertEqual(set(body), {'schemaVersion', 'status', 'releaseId', 'frontendCommit',
+                                    'backendCommit', 'jarSha256', 'publishedAt', 'verifiedAt', 'ci'})
+
+    def test_old_or_inconsistent_receipts_cannot_publish_green_footer(self):
+        self.release['releaseId'] = 'ci-123-aaaaaaa'
+        now = datetime(2026, 11, 4, 4, 30, 1, tzinfo=timezone.utc)
+        base = self.status_receipt(now)
+        for field, value in [('status', 'publishing'), ('commit', 'b' * 40),
+                             ('jarSha256', 'e' * 64), ('ciRunAttempt', 1), ('httpsFilesMatched', 1),
+                             ('verifiedAt', (now - timedelta(minutes=3)).isoformat()),
+                             ('verifiedAt', (now + timedelta(seconds=1)).isoformat())]:
+            with self.subTest(field=field, value=value), self.assertRaises(gate.GateError):
+                gate.deployment_snapshot(self.release, {**base, field: value}, now)
+
+    def test_published_footer_matches_runtime_and_rejects_cache(self):
+        self.release['releaseId'] = 'ci-123-aaaaaaa'
+        (self.root/'release.json').write_text(json.dumps(self.release))
+        now = datetime.now(timezone.utc)
+        receipt = {**self.status_receipt(now), 'releaseSha256': gate.file_digest(self.root/'release.json'),
+                   'appContainerId': '1' * 64, 'imageId': 'sha256:' + '2' * 64}
+        path = self.root/'runtime-receipt.json'
+        path.write_text(json.dumps(receipt))
+        image = self.inspection()
+        def docker(args, **kwargs):
+            return json.dumps([image]).encode() if args[1] == 'inspect' else self.release['backendJarSha256'] + '  /app/app.jar\n'
+        class RuntimeResponse(Response):
+            headers = {'Cache-Control': 'no-store, max-age=0'}
+        def fetch(url):
+            self.assertEqual(url, 'https://demo.invalid/deployment.json')
+            return RuntimeResponse((self.root/'web/deployment.json').read_bytes())
+        with patch.object(gate.subprocess, 'check_output', side_effect=docker):
+            result = gate.publish_status(self.root, path, self.root/'web', 'https://demo.invalid', fetch)
+            self.assertEqual(result['status'], 'verified')
+            self.assertEqual((self.root/'web/deployment.json').stat().st_mode & 0o777, 0o644)
+            RuntimeResponse.headers = {}
+            with self.assertRaisesRegex(gate.GateError, '不能缓存'):
+                gate.publish_status(self.root, path, self.root/'web', 'https://demo.invalid', fetch)
 
     def test_duplicate_json_and_non_https_origins_fail_closed(self):
         with self.assertRaises(gate.GateError):

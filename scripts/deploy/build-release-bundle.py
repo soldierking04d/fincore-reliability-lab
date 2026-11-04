@@ -212,7 +212,8 @@ def build_bundle(repo, application_dir, test_dir, runtime_dir, web_dir, output):
     tests = test_summary(test_dir)
     runtime = runtime_summary(runtime_dir)
     web_files = regular_files(web_dir)
-    require("index.html" in web_files and "release.json" not in web_files, "missing homepage or unexpected web release metadata")
+    require("index.html" in web_files and not {"release.json", "deployment.json"}.intersection(web_files),
+            "missing homepage or unexpected web release metadata")
     require(any(name.startswith("_next/") and name.endswith(".js") for name in web_files), "missing built frontend scripts")
     require(not output.exists() and not output.is_symlink(), "bundle output already exists; refusing to replace it")
     jar_digest = sha256(application)

@@ -114,6 +114,12 @@ class ReleaseBundleTest(unittest.TestCase):
             self.build()
         self.assertFalse(self.output.exists())
 
+    def test_runtime_deployment_snapshot_cannot_be_bundled(self):
+        (self.web / "deployment.json").write_text('{"status":"verified","frontendCommit":"old"}')
+        with self.assertRaisesRegex(ValueError, "unexpected web release metadata"):
+            self.build()
+        self.assertFalse(self.output.exists())
+
     def test_empty_restored_ledger_is_rejected(self):
         self.evidence["database-restore.json"]["tables"]["ledger_transaction"]["rows"] = 0
         self.write_evidence()

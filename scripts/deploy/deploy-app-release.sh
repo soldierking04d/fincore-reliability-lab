@@ -98,9 +98,9 @@ web_files() {
 import json, os, pathlib, shutil, stat, sys, tempfile
 action, release, web, backup = sys.argv[1:]
 release, web, backup = map(pathlib.Path, (release, web, backup))
-if action != 'rollback':
+if action in ('backup', 'install'):
     assets = json.loads((release/'release.json').read_text())['webAssets']
-    if not isinstance(assets, dict) or 'index.html' not in assets or 'release.json' in assets:
+    if not isinstance(assets, dict) or 'index.html' not in assets or {'release.json', 'deployment.json'} & assets.keys():
         raise SystemExit('发行网页清单无效')
     names = sorted(name for name in assets if name != 'index.html') + ['index.html', 'release.json']
 def target_for(name):
@@ -132,7 +132,7 @@ def replace(source, target, mode):
         if os.path.exists(name): os.unlink(name)
 if action == 'backup':
     journal = {}
-    for name in names:
+    for name in names + ['deployment.json']:
         target = target_for(name)
         journal[name] = target.exists()
         if target.exists():
@@ -140,12 +140,18 @@ if action == 'backup':
             saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(target, saved)
     (backup/'web-restore.json').write_text(json.dumps(journal))
+elif action == 'publishing':
+    # 运行凭据由部署时生成，不把候选 commit 或 CI 构建时间冒充已上线事实。
+    source = backup/'publishing.json'
+    source.write_text(json.dumps({'schemaVersion': 1, 'status': 'publishing'}) + '\n')
+    replace(source, target_for('deployment.json'), 0o644)
 elif action == 'install':
     for name in names:
         source = release/'release.json' if name == 'release.json' else release/'web'/name
         replace(source, target_for(name), 0o644)
-elif action == 'rollback':
+elif action in ('rollback', 'rollback-content'):
     for name, existed in json.loads((backup/'web-restore.json').read_text()).items():
+        if action == 'rollback-content' and name == 'deployment.json': continue
         target = target_for(name)
         if existed:
             saved = backup/'web'/name
@@ -169,7 +175,9 @@ web_files backup
 if [[ "$pin_existed" == true ]]; then cp -p "$pin_file" "$backup_dir/pin.json"; else printf '{}\n' > "$backup_dir/pin.json"; fi
 mutated=false
 rollback() {
-  local ok=true current_schema previous_schema
+  local ok=true app_restored=true current_schema previous_schema
+  # publish-status 可能已写入新凭据后才在 HTTPS 核对失败；回退换应用前先撤下绿色状态。
+  web_files publishing || ok=false
   # V8 资金迁移生效后，只允许已审查的兼容应用继续处理；从不自动恢复数据库。
   current_schema="$(docker exec "$postgres_id" psql -X -U fincore -d fincore -Atc "SELECT count(*) FROM flyway_schema_history WHERE version='8' AND success")" || return 1
   previous_schema="$(jq -r '.databaseVersion // "unknown"' "$backup_dir/release.json" 2>/dev/null || echo unknown)"
@@ -187,11 +195,17 @@ rollback() {
     rm -f -- "$pin_file" || return 1
   fi
   deploy_compose=("${compose[@]}")
-  "${deploy_compose[@]}" up -d --no-deps --no-build --pull never app || ok=false
-  wait_app || ok=false
-  reload_nginx || ok=false
-  [[ "$(docker inspect "$(service_id app)" --format '{{.Image}}')" == "$old_image" ]] || ok=false
-  web_files rollback || ok=false
+  "${deploy_compose[@]}" up -d --no-deps --no-build --pull never app || { ok=false; app_restored=false; }
+  wait_app || { ok=false; app_restored=false; }
+  reload_nginx || { ok=false; app_restored=false; }
+  [[ "$(docker inspect "$(service_id app)" --format '{{.Image}}')" == "$old_image" ]] || { ok=false; app_restored=false; }
+  if [[ "$app_restored" == true ]]; then
+    web_files rollback || ok=false
+  else
+    # 旧应用未恢复时继续显示未核验，不能恢复旧绿色状态误导访客。
+    web_files rollback-content || ok=false
+    web_files publishing || ok=false
+  fi
   curl -fsS --max-time 15 http://127.0.0.1/health | jq -e '.status=="UP"' >/dev/null || ok=false
   assert_unchanged || ok=false
   [[ "$ok" == true ]] || return 1
@@ -223,6 +237,7 @@ if [[ "$pin_existed" == true ]]; then
   cmp <(jq -Sc 'del(.services.app.image)' "$backup_dir/pin.json") <(jq -Sc 'del(.services.app.image)' "$backup_dir/new-pin.json")
 fi
 mutated=true
+web_files publishing
 cat "$backup_dir/new-pin.json" > "$pin_file"
 [[ "$pin_existed" != true ]] || chmod --reference="$backup_dir/pin.json" "$pin_file"
 [[ "$("${deploy_compose[@]}" config --format json | jq -er .services.app.image)" == "$new_image" ]]
@@ -240,6 +255,7 @@ actual_schema="$(docker exec "$postgres_id" psql -X -U fincore -d fincore -Atc "
 web_files install
 python3 "$gate" postflight "$release_dir" --app-id "$new_app_id" --web-root "$web_root" --base-url https://124.223.164.254 > "$backup_dir/postflight.json"
 assert_unchanged
+python3 "$gate" publish-status "$release_dir" --receipt "$backup_dir/postflight.json" --web-root "$web_root" --base-url https://124.223.164.254 > "$backup_dir/publish-status.json"
 printf '%s\n' DEPLOYED > "$backup_dir/release-status.txt"
 trap - ERR INT TERM
 echo "FinCore 已通过版本门禁并发布：$release_id；备份及核验回执：$backup_dir"

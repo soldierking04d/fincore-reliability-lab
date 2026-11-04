@@ -199,6 +199,8 @@ jobs:
           npx --no-install tsc --noEmit
       - name: Build and export the production website
         working-directory: fincore-demo-site
+        env:
+          VITE_FINCORE_COMMIT: ${{ github.sha }}
         run: |
           npm run build
           node scripts/export-cloud.mjs worker: outputs/cloud-web

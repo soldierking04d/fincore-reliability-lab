@@ -152,6 +152,65 @@ class DeploymentWebFilesTests(unittest.TestCase):
         self.assertIn('符号链接', result.stderr)
         self.assertEqual(outside.read_bytes(), b'outside must survive')
 
+    def test_publishing_snapshot_has_no_unverified_candidate_identity_and_restores_old_snapshot(self):
+        old = b'{"schemaVersion":1,"status":"verified","releaseId":"old"}\n'
+        self.write(self.web / 'deployment.json', old, 0o640)
+        self.original = self.snapshot()
+        self.helper('backup')
+        self.assertTrue(json.loads((self.backup / 'web-restore.json').read_text())['deployment.json'])
+        self.helper('publishing')
+        publishing = (self.web / 'deployment.json').read_bytes()
+        self.assertEqual(json.loads(publishing), {'schemaVersion': 1, 'status': 'publishing'})
+        self.assertEqual(stat.S_IMODE((self.web / 'deployment.json').stat().st_mode), 0o644)
+        self.helper('install')
+        self.assertEqual((self.web / 'deployment.json').read_bytes(), publishing)
+        self.helper('rollback')
+        self.assert_restored()
+
+    def test_rollback_removes_runtime_snapshot_when_previous_release_had_none(self):
+        self.helper('backup')
+        self.assertFalse(json.loads((self.backup / 'web-restore.json').read_text())['deployment.json'])
+        self.helper('publishing')
+        self.helper('install')
+        self.assertEqual(json.loads((self.web / 'deployment.json').read_text()),
+                         {'schemaVersion': 1, 'status': 'publishing'})
+        self.helper('rollback')
+        self.assert_restored()
+        self.assertFalse((self.web / 'deployment.json').exists())
+
+    def test_install_does_not_overwrite_existing_verified_runtime_snapshot(self):
+        old = b'{"schemaVersion":1,"status":"verified","releaseId":"old"}\n'
+        self.write(self.web / 'deployment.json', old)
+        self.original = self.snapshot()
+        self.helper('backup')
+        self.helper('install')
+        self.assertEqual((self.web / 'deployment.json').read_bytes(), old)
+        self.helper('rollback')
+        self.assert_restored()
+
+    def test_interrupted_publishing_is_atomic_and_old_snapshot_is_recoverable(self):
+        old = b'{"schemaVersion":1,"status":"verified","releaseId":"old"}\n'
+        self.write(self.web / 'deployment.json', old)
+        self.original = self.snapshot()
+        self.helper('backup')
+        result = self.helper('publishing', interrupt=1, success=False)
+        self.assertIn('simulated interrupted file replacement', result.stderr)
+        self.assertEqual((self.web / 'deployment.json').read_bytes(), old)
+        self.assertFalse(list(self.web.rglob('.fincore-release-*')))
+        self.helper('rollback')
+        self.assert_restored()
+
+    def test_content_only_rollback_keeps_runtime_unverified_when_old_app_is_unavailable(self):
+        old = b'{"schemaVersion":1,"status":"verified","releaseId":"old"}\n'
+        self.write(self.web / 'deployment.json', old)
+        self.helper('backup')
+        self.helper('publishing')
+        self.helper('install')
+        self.helper('rollback-content')
+        self.assertEqual((self.web / 'index.html').read_bytes(), self.original['index.html'][0])
+        self.assertEqual(json.loads((self.web / 'deployment.json').read_text()),
+                         {'schemaVersion': 1, 'status': 'publishing'})
+
 
 if __name__ == '__main__':
     unittest.main()

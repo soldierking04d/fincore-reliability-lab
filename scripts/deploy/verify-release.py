@@ -11,11 +11,12 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 
 REPOSITORY = 'soldierking04d/fincore-reliability-lab'
 WORKFLOW = '.github/workflows/ci.yml'
@@ -198,7 +199,8 @@ def validate_bundle(release_dir, api=github_api):
     require(isinstance(assets, dict) and assets and 'index.html' in assets, '缺少网页资源清单')
     require(set('web/' + safe_name(name) for name in assets)
             == {name for name in items if name.startswith('web/')}, '网页清单遗漏资源或包含额外文件')
-    require('release.json' not in assets and 'SHA256SUMS' not in assets, '网页清单不能覆盖发布元数据')
+    require(not {'release.json', 'SHA256SUMS', 'deployment.json'} & set(assets),
+            '网页清单不能覆盖发布元数据或运行核验凭据')
     for name, digest in assets.items():
         require(isinstance(digest, str) and SHA.fullmatch(digest) and hashes['web/' + name] == digest,
                 '网页资源摘要错误：' + name)
@@ -263,7 +265,65 @@ def postflight(root, app_id, web_root, base_url, api=github_api):
     # 收尾时再读 main，不能把发布期间已经落后的目标报告为最新版本。
     require(api('git/ref/heads/main').get('object', {}).get('sha') == release['backendCommit'],
             '发布期间 GitHub main 已更新；本次不能标记为最新完整发布')
+    identity['verifiedAt'] = datetime.now(timezone.utc).isoformat()
+    identity['releaseSha256'] = file_digest(Path(root) / 'release.json')
     return identity
+
+
+
+def deployment_snapshot(release, receipt, now=None):
+    """发布时间来自真正完成上线核验的服务器时刻，不借用 CI 构建时间。"""
+    now = now or datetime.now(timezone.utc)
+    require(receipt.get('status') == 'verified', '只能发布已核验的运行凭据')
+    provenance = release['provenance']
+    require(receipt.get('commit') == release['backendCommit'] == release['frontendCommit']
+            and receipt.get('jarSha256') == release['backendJarSha256'] == release['applicationSha256']
+            and receipt.get('ciRunId') == provenance['runId']
+            and receipt.get('ciRunAttempt') == provenance['runAttempt']
+            and receipt.get('httpsFilesMatched') == len(release['webAssets']) + 1,
+            '运行凭据与当前前后端、JAR 或 CI 不一致')
+    verified = datetime.fromisoformat(receipt['verifiedAt'].replace('Z', '+00:00'))
+    require(verified.tzinfo is not None and 0 <= (now - verified).total_seconds() <= 120,
+            '上线凭据过期或时间无效，必须重新核验')
+    run_id, attempt = provenance['runId'], provenance['runAttempt']
+    return {'schemaVersion': 1, 'status': 'verified', 'releaseId': release['releaseId'],
+            'frontendCommit': release['frontendCommit'], 'backendCommit': release['backendCommit'],
+            'jarSha256': release['backendJarSha256'], 'publishedAt': now.isoformat(),
+            'verifiedAt': verified.isoformat(),
+            'ci': {'status': 'success', 'runId': run_id, 'attempt': attempt,
+                   'url': 'https://github.com/' + REPOSITORY + '/actions/runs/' + str(run_id)
+                   + '/attempts/' + str(attempt)}}
+
+
+def publish_status(root, receipt_path, web_root, base_url, fetch=open_url):
+    release = json_bytes((Path(root) / 'release.json').read_bytes())
+    receipt = json_bytes(Path(receipt_path).read_bytes())
+    require(receipt.get('releaseSha256') == file_digest(Path(root) / 'release.json'),
+            '核验后的发行声明被修改')
+    body = deployment_snapshot(release, receipt)
+    app_id = receipt['appContainerId']
+    inspect = json_bytes(subprocess.check_output(['docker', 'inspect', app_id]))[0]
+    jar = subprocess.check_output(['docker', 'exec', app_id, 'sha256sum', '/app/app.jar'], text=True).split()[0]
+    validate_runtime(release, app_id, inspect, jar)
+    require(inspect['Image'] == receipt['imageId'], '核验后运行镜像已变化')
+    target = Path(web_root) / 'deployment.json'
+    require(target.parent.is_dir() and not any(p.is_symlink() for p in [target] + list(target.parents)),
+            '运行凭据目标路径不安全')
+    data = (json.dumps(body, ensure_ascii=False, indent=2) + '\n').encode()
+    descriptor, temporary = tempfile.mkstemp(prefix='.fincore-deployment-', dir=target.parent)
+    try:
+        with os.fdopen(descriptor, 'wb') as writer:
+            writer.write(data)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    with fetch(public_origin(base_url) + '/deployment.json') as response:
+        require(response.status == 200 and response.read() == data,
+                '公开运行凭据与服务器核验结果不一致')
+        require('no-store' in response.headers.get('Cache-Control', ''), '运行凭据不能缓存')
+    return body
 
 
 def prepare(run_id, output, api=github_api):
@@ -306,11 +366,14 @@ def main():
     prep = commands.add_parser('prepare')
     prep.add_argument('--run', type=int, required=True)
     prep.add_argument('--output', required=True)
-    for mode in ('preflight', 'postflight'):
+    for mode in ('preflight', 'postflight', 'publish-status'):
         command = commands.add_parser(mode)
         command.add_argument('release_dir')
         if mode == 'postflight':
             command.add_argument('--app-id', required=True)
+        if mode == 'publish-status':
+            command.add_argument('--receipt', required=True)
+        if mode in ('postflight', 'publish-status'):
             command.add_argument('--web-root', required=True)
             command.add_argument('--base-url', default='https://124.223.164.254')
     args = parser.parse_args()
@@ -318,8 +381,10 @@ def main():
         result = prepare(args.run, args.output)
     elif args.command == 'preflight':
         result = validate_bundle(args.release_dir)[1]
-    else:
+    elif args.command == 'postflight':
         result = postflight(args.release_dir, args.app_id, args.web_root, args.base_url)
+    else:
+        result = publish_status(args.release_dir, args.receipt, args.web_root, args.base_url)
     print(json.dumps(result, ensure_ascii=False))
 
 
