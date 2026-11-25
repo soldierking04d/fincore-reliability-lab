@@ -248,7 +248,7 @@ public class MatchingService {
      */
     @Transactional(rollbackFor = Exception.class)
     public OrderView cancel(UUID orderId, String userId) {
-        OrderView snapshot = get(orderId);
+        OrderView snapshot = requireOrder(orderId);
         lockSymbol(snapshot.symbol());
         OrderView current = getForUpdate(orderId);
         if (!current.userId().equals(userId)) {
@@ -279,6 +279,11 @@ public class MatchingService {
      */
     public OrderView get(UUID orderId) {
         return matchingMapper.findOrder(orderId);
+    }
+
+    /** 撤单路由需要订单交易对，未知订单应在获取写 Lane 之前明确拒绝。 */
+    OrderView requireOrder(UUID orderId) {
+        return requirePresentOrder(get(orderId));
     }
 
     /**
@@ -414,7 +419,14 @@ public class MatchingService {
      * @return 已加行锁的订单快照
      */
     private OrderView getForUpdate(UUID orderId) {
-        return matchingMapper.lockOrder(orderId);
+        return requirePresentOrder(matchingMapper.lockOrder(orderId));
+    }
+
+    private static OrderView requirePresentOrder(OrderView order) {
+        if (order == null) {
+            throw new IllegalArgumentException("order not found");
+        }
+        return order;
     }
 
     /**

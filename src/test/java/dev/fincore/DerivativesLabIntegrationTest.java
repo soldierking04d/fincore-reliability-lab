@@ -11,6 +11,7 @@ import static org.mockito.Mockito.reset;
 
 import dev.fincore.application.DerivativesLabService;
 import dev.fincore.domain.OrderSide;
+import dev.fincore.infrastructure.persistence.mapper.DerivativesLabMapper;
 import dev.fincore.infrastructure.persistence.mapper.OutboxMapper;
 import dev.fincore.support.TestExecutors;
 import java.math.BigDecimal;
@@ -53,6 +54,8 @@ class DerivativesLabIntegrationTest {
     private static PostgreSQLContainer<?> postgres;
     @Autowired DerivativesLabService lab;
     @Autowired JdbcTemplate jdbc;
+    /** 风控以 PostgreSQL 为时间权威，避免宿主机与容器时钟偏差改变测试语义。 */
+    @Autowired DerivativesLabMapper databaseClock;
     @MockitoSpyBean OutboxMapper outbox;
 
     /** 本地无 Docker 时显式跳过；CI 的 Docker 环境必须实际执行。 */
@@ -229,10 +232,10 @@ class DerivativesLabIntegrationTest {
     void oldLiquidationWorkerIsFencedAtTheDatabase() {
         UUID account = longPosition("5000");
         long oldEpoch = lab.takeover(account, UUID.randomUUID());
-        var snapshot = lab.assess(account, "BTC-USDT", n("54000"), Instant.now());
+        var snapshot = lab.assess(account, "BTC-USDT", n("54000"), databaseClock.now());
         long newEpoch = lab.takeover(account, UUID.randomUUID());
         assertEquals("STALE_EPOCH", lab.liquidate(UUID.randomUUID(), snapshot, oldEpoch).status());
-        var current = lab.assess(account, "BTC-USDT", n("54000"), Instant.now());
+        var current = lab.assess(account, "BTC-USDT", n("54000"), databaseClock.now());
         assertEquals("LIQUIDATING", lab.liquidate(UUID.randomUUID(), current, newEpoch).status());
         assertEquals("LIQUIDATING", jdbc.queryForObject(
             "SELECT state FROM lab_derivative_account WHERE account_id=?", String.class, account));
@@ -244,10 +247,10 @@ class DerivativesLabIntegrationTest {
     void marginTopupInvalidatesLiquidationSnapshot() {
         UUID account = longPosition("5000"), pool = account("1000000");
         long epoch = lab.takeover(account, UUID.randomUUID());
-        var stale = lab.assess(account, "BTC-USDT", n("54000"), Instant.now());
+        var stale = lab.assess(account, "BTC-USDT", n("54000"), databaseClock.now());
         lab.topUp(account, pool, "topup", n("2000"));
         assertEquals("STALE_ACCOUNT", lab.liquidate(UUID.randomUUID(), stale, epoch).status());
-        var current = lab.assess(account, "BTC-USDT", n("54000"), Instant.now());
+        var current = lab.assess(account, "BTC-USDT", n("54000"), databaseClock.now());
         assertEquals("NOT_REQUIRED", lab.liquidate(UUID.randomUUID(), current, epoch).status());
     }
 
@@ -256,9 +259,10 @@ class DerivativesLabIntegrationTest {
     void staleOrFutureMarkFailsClosed() {
         UUID account = longPosition("5000");
         long epoch = lab.takeover(account, UUID.randomUUID());
+        Instant now = databaseClock.now();
         for (Instant time : List.of(
-            Instant.now().minusSeconds(STALE_MARK_OFFSET_SECONDS),
-            Instant.now().plusSeconds(STALE_MARK_OFFSET_SECONDS))) {
+            now.minusSeconds(STALE_MARK_OFFSET_SECONDS),
+            now.plusSeconds(STALE_MARK_OFFSET_SECONDS))) {
             var snapshot = lab.assess(account, "BTC-USDT", n("54000"), time);
             assertEquals("STALE_MARK", lab.liquidate(UUID.randomUUID(), snapshot, epoch).status());
         }
@@ -275,7 +279,7 @@ class DerivativesLabIntegrationTest {
         lab.captureFunding(account, "BTC-USDT", cycle, n("60000"), n("0.0001"));
         lab.applyFunding(account, pool, "BTC-USDT", cycle, UUID.randomUUID());
         amount("299", value(account, "wallet"));
-        var snapshot = lab.assess(account, "BTC-USDT", n("60000"), Instant.now());
+        var snapshot = lab.assess(account, "BTC-USDT", n("60000"), databaseClock.now());
         assertEquals("LIQUIDATING", lab.liquidate(UUID.randomUUID(), snapshot, epoch).status());
     }
 

@@ -61,7 +61,7 @@ public class MatchingCommandCoordinator {
      * <p>第一次只读查询用于找到 symbol，不代表撤单成功；真正状态仍由 Lane 内事务重新加锁核验。</p>
      */
     public OrderView cancel(UUID orderId, String userId) {
-        OrderView snapshot = matching.get(orderId);
+        OrderView snapshot = matching.requireOrder(orderId);
         return await(executor.submitPriority(snapshot.symbol(), () -> matching.cancel(orderId, userId)));
     }
 
