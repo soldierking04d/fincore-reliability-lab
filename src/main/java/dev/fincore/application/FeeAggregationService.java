@@ -75,7 +75,11 @@ public class FeeAggregationService {
     public FeeAccount route(String asset, int shardCount, String businessKey) {
         FeeShardRouter router = new FeeShardRouter(shardCount);
         String owner = router.accountOwner(router.shardFor(businessKey));
-        return toFeeAccount(feeMapper.findShard(owner, asset));
+        FeeAggregationMapper.FeeAccountRow shard = feeMapper.findShard(owner, asset);
+        if (shard == null) {
+            throw new IllegalArgumentException("fee shard account not found: " + owner);
+        }
+        return toFeeAccount(shard);
     }
 
     /**
@@ -110,7 +114,8 @@ public class FeeAggregationService {
             return current(aggregationKey, true);
         }
 
-        AccountRow treasury = toAccountRow(ledgerMapper.findAccount(treasuryAccountId));
+        AccountRow treasury = toAccountRow(requireAccount(ledgerMapper.findAccount(treasuryAccountId),
+            treasuryAccountId));
         if (!asset.equals(treasury.asset()) || !TREASURY_ACCOUNT_TYPE.equals(treasury.type())) {
             throw new IllegalArgumentException("treasury account type or asset mismatch");
         }
@@ -121,9 +126,9 @@ public class FeeAggregationService {
         ids.add(treasuryAccountId);
         UuidOrder.sortAndRemoveDuplicates(ids);
         // 所有账户按固定 UUID 顺序加锁，避免多个归集任务形成锁顺序环。
-        List<AccountRow> locked = new ArrayList<>();
+        List<AccountRow> locked = new ArrayList<>(ids.size());
         for (UUID id : ids) {
-            locked.add(toAccountRow(ledgerMapper.lockAccount(id)));
+            locked.add(toAccountRow(requireAccount(ledgerMapper.lockAccount(id), id)));
         }
         List<AccountRow> shards = locked.stream().filter(a -> "SYSTEM_FEE_SHARD".equals(a.type()))
             .filter(a -> a.balance().signum() > 0).toList();
@@ -156,9 +161,19 @@ public class FeeAggregationService {
                 throw new IllegalStateException("fee shard changed during aggregation");
             }
         }
-        ledgerMapper.credit(treasuryAccountId, total);
+        if (ledgerMapper.credit(treasuryAccountId, total) != 1) {
+            throw new IllegalStateException("treasury credit rejected");
+        }
         feeMapper.markSuccess(aggregationKey, total);
         return new AggregationOutcome(aggregationKey, "SUCCESS", total, false, shards.size());
+    }
+
+    /** 校验查询或加锁返回的账户存在，避免把缺失账户退化成空指针。 */
+    private static LedgerMapper.LockedAccountRow requireAccount(LedgerMapper.LockedAccountRow row, UUID id) {
+        if (row == null) {
+            throw new IllegalArgumentException("account not found: " + id);
+        }
+        return row;
     }
 
     /** 把通用账户锁快照转换为归集服务内部模型。 */

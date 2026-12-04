@@ -76,6 +76,9 @@ public class CompensationService {
         // 锁定原始结算单，确保补偿基于稳定的 SUCCESS 快照。
         CompensationMapper.OriginalSettlementRow originalRow =
             compensationMapper.lockOriginal(originalBusinessKey);
+        if (originalRow == null) {
+            throw new IllegalArgumentException("original settlement not found: " + originalBusinessKey);
+        }
         OriginalSettlement original = new OriginalSettlement(
             originalRow.businessKey(), originalRow.payer(), originalRow.payee(),
             originalRow.feeAccount(), originalRow.asset(), originalRow.amount(),
@@ -84,10 +87,9 @@ public class CompensationService {
             throw new BusinessConflictException("only successful settlement can be reversed");
         }
 
-        // 所有参与账户按 UUID 固定顺序加锁，降低并发补偿时的死锁概率。
-        Map<UUID, BigDecimal> balances = lockBalances(original);
-        if (balances.get(original.payee()).compareTo(original.amount()) < 0 ||
-            balances.get(original.feeAccount()).compareTo(original.fee()) < 0) {
+        // 所有参与账户按 UUID 固定顺序加锁，并按扣除预占与在途后的可用余额核验。
+        Map<UUID, BigDecimal> balances = lockAvailableBalances(original);
+        if (insufficientAvailableBalance(original, balances)) {
             compensationMapper.markFailed(compensationId);
             return new CompensationOutcome(compensationId, originalBusinessKey, "FAILED", false,
                 "recipient or fee account has insufficient balance; manual review required");
@@ -124,15 +126,34 @@ public class CompensationService {
         return new CompensationOutcome(compensationId, originalBusinessKey, "SUCCESS", false, "reverse journal posted");
     }
 
-    /** 按 UUID 字符串顺序锁定补偿涉及的全部账户余额。 */
-    private Map<UUID, BigDecimal> lockBalances(OriginalSettlement original) {
+    /** 按 UUID 共享全序锁定补偿涉及的全部账户可用余额（扣除现货预占与在途）。 */
+    private Map<UUID, BigDecimal> lockAvailableBalances(OriginalSettlement original) {
         List<UUID> ids = UuidOrder.uniqueSorted(
             original.payer(), original.payee(), original.feeAccount());
         Map<UUID, BigDecimal> balances = new LinkedHashMap<>(ids.size());
         for (UUID id : ids) {
-            balances.put(id, ledgerMapper.lockAccount(id).balance());
+            LedgerMapper.LockedAccountRow row = ledgerMapper.lockAccount(id);
+            if (row == null) {
+                throw new IllegalArgumentException("account not found: " + id);
+            }
+            balances.put(id, row.availableBalance());
         }
         return balances;
+    }
+
+    /** 校验收款与手续费账户可用余额是否足够反向扣回；同账户场景合并计算总额。 */
+    private static boolean insufficientAvailableBalance(OriginalSettlement original,
+                                                        Map<UUID, BigDecimal> balances) {
+        if (original.payee().equals(original.feeAccount())) {
+            BigDecimal combined = original.fee().signum() > 0
+                ? original.amount().add(original.fee()) : original.amount();
+            return balances.get(original.payee()).compareTo(combined) < 0;
+        }
+        if (balances.get(original.payee()).compareTo(original.amount()) < 0) {
+            return true;
+        }
+        return original.fee().signum() > 0
+            && balances.get(original.feeAccount()).compareTo(original.fee()) < 0;
     }
 
     /** 使用余额下限条件执行原子扣款。 */

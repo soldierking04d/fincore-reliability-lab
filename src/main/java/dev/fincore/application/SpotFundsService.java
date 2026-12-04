@@ -17,7 +17,9 @@ import dev.fincore.infrastructure.persistence.mapper.SpotFundsMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -124,11 +126,19 @@ public class SpotFundsService {
         UUID receiver = funds.accountId(taker.userId(), receiveAsset).accountId();
 
         // 只收集本次成交付款方；Maker 数决定临时列表上限，不读取无关账户或完整用户资产。
-        List<UUID> payers = new ArrayList<>();
+        List<UUID> payers = new ArrayList<>(result.trades().size() + 1);
         payers.add(payer);
+        // 缓存订单不可变的收付款账户映射，避免持有热账户锁期间每笔成交重复查询预占表。
+        Map<UUID, OrderAccounts> orderAccounts = new HashMap<>(
+            Math.max(4, (int) Math.ceil((result.trades().size() + 1) / 0.75d)));
+        orderAccounts.put(taker.orderId(), new OrderAccounts(payer, receiver));
         for (TradeView trade : result.trades()) {
-            payers.add(Objects.requireNonNull(funds.reservation(trade.makerOrderId()),
-                "maker must have funds reserved").payerAccountId());
+            OrderAccounts makerAccounts = orderAccounts.computeIfAbsent(trade.makerOrderId(), makerOrderId -> {
+                var reservation = Objects.requireNonNull(funds.reservation(makerOrderId),
+                    "maker must have funds reserved");
+                return new OrderAccounts(reservation.payerAccountId(), reservation.receiverAccountId());
+            });
+            payers.add(makerAccounts.payerAccountId());
         }
         // 原地排序去重避免额外 HashSet，并让全部资金路径保持同一数据库加锁顺序。
         UuidOrder.sortAndRemoveDuplicates(payers);
@@ -156,10 +166,13 @@ public class SpotFundsService {
             OrderView maker = matching.findOrder(trade.makerOrderId());
             OrderView buy = taker.side() == OrderSide.BUY ? taker : maker;
             OrderView sell = taker.side() == OrderSide.SELL ? taker : maker;
-            stage(trade, buy, trade.quoteAmount(), buy.price().multiply(trade.quantity()));
-            stage(trade, sell, trade.quantity(), trade.quantity());
-            var buyFunds = funds.reservation(buy.orderId());
-            var sellFunds = funds.reservation(sell.orderId());
+            OrderAccounts buyFunds = Objects.requireNonNull(orderAccounts.get(buy.orderId()),
+                "buy order accounts required");
+            OrderAccounts sellFunds = Objects.requireNonNull(orderAccounts.get(sell.orderId()),
+                "sell order accounts required");
+            stage(trade, buy, buyFunds.payerAccountId(), trade.quoteAmount(),
+                buy.price().multiply(trade.quantity()));
+            stage(trade, sell, sellFunds.payerAccountId(), trade.quantity(), trade.quantity());
             requireChanged(funds.insertDelivery(new SpotFundsMapper.DeliveryRow(trade.tradeId(),
                 buy.orderId(), sell.orderId(), buyFunds.payerAccountId(), buyFunds.receiverAccountId(),
                 sellFunds.payerAccountId(), sellFunds.receiverAccountId(), assets[0], assets[1],
@@ -173,14 +186,14 @@ public class SpotFundsService {
     }
 
     /** 成交按实际价格转在途；买方限价与成交价的差额立即返还可用。 */
-    private void stage(TradeView trade, OrderView order, BigDecimal actual, BigDecimal budget) {
+    private void stage(TradeView trade, OrderView order, UUID payerAccountId,
+                       BigDecimal actual, BigDecimal budget) {
         if (actual.signum() <= 0 || budget.compareTo(actual) < 0) {
             throw new IllegalStateException("trade exceeds reserved limit price");
         }
-        var reservation = funds.reservation(order.orderId());
         requireChanged(funds.changeReservation(order.orderId(), budget.negate(), actual, ZERO,
             budget.subtract(actual)));
-        change("stage:" + trade.tradeId(), reservation.payerAccountId(), ZERO, budget.negate(), actual);
+        change("stage:" + trade.tradeId(), payerAccountId, ZERO, budget.negate(), actual);
     }
 
     /**
@@ -266,5 +279,9 @@ public class SpotFundsService {
         } catch (JsonProcessingException exception) {
             throw new IllegalArgumentException("cannot encode spot event", exception);
         }
+    }
+
+    /** 事务内缓存单张订单不可变的收付款账户编号，避免持锁期间重复查询预占表。 */
+    private record OrderAccounts(UUID payerAccountId, UUID receiverAccountId) {
     }
 }

@@ -4,6 +4,7 @@ import dev.fincore.infrastructure.persistence.mapper.AccountMapper;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +60,9 @@ public class AccountService {
      */
     public AccountView get(UUID id) {
         AccountMapper.AccountRow row = accountMapper.findById(id);
+        if (row == null) {
+            throw new EmptyResultDataAccessException("account not found: " + id, 1);
+        }
         return new AccountView(row.accountId(), row.ownerId(), row.asset(), row.accountType(),
             row.openingBalance(), row.balance(), row.version());
     }
@@ -71,6 +75,9 @@ public class AccountService {
      */
     public Map<String, Object> ledgerSummary(UUID id) {
         AccountMapper.LedgerSummaryRow row = accountMapper.summarizeLedger(id);
+        if (row == null) {
+            throw new EmptyResultDataAccessException("account not found: " + id, 1);
+        }
         return Map.of(
             "account_id", row.accountId(),
             "opening_balance", row.openingBalance(),

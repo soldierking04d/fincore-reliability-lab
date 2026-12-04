@@ -52,4 +52,21 @@ class TransactionMetricsTest {
         assertDoesNotThrow(() -> TransactionSynchronizationManager.getSynchronizations()
             .forEach(TransactionSynchronization::afterCommit));
     }
+
+    /** 批量增量同样仅在提交后生效，且零或负增量不会注册多余回调。 */
+    @Test
+    void positiveBatchAmountIsCountedOnlyAfterCommitAndZeroIsIgnored() {
+        Counter counter = new SimpleMeterRegistry().counter("test.batch");
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.initSynchronization();
+
+        TransactionMetrics.incrementAfterCommit(counter, 0);
+        TransactionMetrics.incrementAfterCommit(counter, -2);
+        assertEquals(0, TransactionSynchronizationManager.getSynchronizations().size());
+
+        TransactionMetrics.incrementAfterCommit(counter, 3);
+        assertEquals(0.0, counter.count());
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        assertEquals(3.0, counter.count());
+    }
 }

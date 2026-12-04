@@ -136,7 +136,12 @@ public class OutboxPublisher {
         try {
             // 领取和所有权判定由数据库 SQL 完成，多实例之间不需要 JVM 全局锁。
             List<OutboxMapper.OutboxEventRow> events = outboxMapper.claimBatch(publisherId, batchSize);
-            readyBacklog.set(outboxMapper.countReadyBacklog());
+            // 仅当本批达到上限时才可能仍有剩余积压；空闲或已排空时避免每 100ms 执行全表 COUNT。
+            if (events.size() < batchSize) {
+                readyBacklog.set(0);
+            } else {
+                readyBacklog.set(outboxMapper.countReadyBacklog());
+            }
             if (events.isEmpty()) {
                 return;
             }

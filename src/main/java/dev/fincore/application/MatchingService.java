@@ -117,15 +117,13 @@ public class MatchingService {
         lockSymbol(symbol);
     }
 
-    /** 共用价格时间优先撮合算法，资金市场与历史纯撮合市场不混单。 */
+    /** 共用价格时间优先撮合算法，资金市场与历史纯撮合市场不混单；调用前必须已持有交易对锁。 */
     private MatchingResult placeInternal(PlaceOrderCommand command) {
-        // 先锁定交易对，使同一交易对的价格时间优先顺序在多实例部署时仍然确定。
-        lockSymbol(command.symbol());
         Optional<OrderView> replay = findByClientOrder(command.userId(), command.clientOrderId());
         if (replay.isPresent()) {
             // 命中幂等键后必须核对完整业务参数，不能把冲突请求伪装成成功重放。
             requireSameRequest(command, replay.get());
-            duplicates.increment();
+            TransactionMetrics.incrementAfterCommit(duplicates);
             OrderView duplicate = asDuplicate(replay.get(), "duplicate client order");
             return new MatchingResult(duplicate, tradesForTaker(duplicate.orderId()));
         }
@@ -135,7 +133,7 @@ public class MatchingService {
         long orderSequence = nextSequence(command.symbol());
         matchingMapper.insertOrder(orderId, command, orderSequence);
         audit(orderId, null, OrderStatus.OPEN, "order accepted");
-        accepted.increment();
+        TransactionMetrics.incrementAfterCommit(accepted);
 
         MatchProgress progress = executeMatches(command, orderId);
         closeMarketRemainder(command, orderId, progress);
@@ -170,7 +168,7 @@ public class MatchingService {
             // 实验采用 CANCEL_TAKER 自成交保护，避免同一账户人为制造成交量。
             OrderStatus canceled = terminalize(orderId, progress.takerStatus(),
                 OrderStatus.CANCELED, "self-trade prevention: CANCEL_TAKER");
-            rejected.increment();
+            TransactionMetrics.incrementAfterCommit(rejected);
             outbox(orderId.toString(), "MATCHING_ORDER_CANCELED", Map.of(
                 "eventType", "MATCHING_ORDER_CANCELED", "orderId", orderId,
                 "symbol", command.symbol(), "reason", "SELF_TRADE_PREVENTION"));
@@ -207,7 +205,7 @@ public class MatchingService {
         TradeView execution = new TradeView(tradeId, command.symbol(), maker.orderId(), orderId,
             maker.price(), fillQuantity, quoteAmount, tradeSequence);
         executions.add(execution);
-        trades.increment();
+        TransactionMetrics.incrementAfterCommit(trades);
         outbox(tradeId.toString(), "MATCHING_TRADE_EXECUTED", Map.of(
             "eventType", "MATCHING_TRADE_EXECUTED", "tradeId", tradeId,
             "symbol", command.symbol(), "makerOrderId", maker.orderId(),
@@ -227,7 +225,7 @@ public class MatchingService {
         String detail = progress.executions().isEmpty()
             ? "no liquidity" : "unfilled market remainder canceled";
         terminalize(orderId, progress.takerStatus(), terminal, detail);
-        rejected.increment();
+        TransactionMetrics.incrementAfterCommit(rejected);
     }
 
     /** 一轮撮合后的剩余量、Taker 状态、已产生成交和停止标记。 */

@@ -56,4 +56,24 @@ class SandboxOutboxRoutingTest {
         verify(mapper).releaseForRetryBatch(List.of(event), "publisher");
         verify(mapper, never()).markPublishedBatch(List.of(event), "publisher");
     }
+
+    /** 空闲轮询不应反复执行全表 COUNT 扫描；仅当本批打满上限时才查询剩余积压。 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void idlePollSkipsRedundantBacklogCountQuery() {
+        OutboxMapper mapper = mock(OutboxMapper.class);
+        KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        ConcurrencyProperties properties = new ConcurrencyProperties();
+        properties.setOutboxBatchSize(2);
+        when(mapper.claimBatch(anyString(), anyInt())).thenReturn(List.of());
+        OutboxPublisher publisher = new OutboxPublisher(mapper, kafka, "events", "matching", "spot",
+            "publisher", properties, registry, new ObjectMapper(), "commands");
+
+        publisher.publishBatch();
+
+        verify(mapper, never()).countReadyBacklog();
+        org.junit.jupiter.api.Assertions.assertEquals(0.0,
+            registry.get("fincore.outbox.ready.backlog").gauge().value());
+    }
 }

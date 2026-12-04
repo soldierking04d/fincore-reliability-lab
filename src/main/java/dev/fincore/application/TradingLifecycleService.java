@@ -250,7 +250,7 @@ public class TradingLifecycleService {
         PreTradeDecisionView decision = saveDecision(command, marketFunds.quote().price(),
             marketFunds.orderNotional(), marketFunds.accountId(), "APPROVED", "PASS",
             "用户、KYC、风控、账户和行情检查全部通过");
-        approvedCounter.increment();
+        TransactionMetrics.incrementAfterCommit(approvedCounter);
         MatchingResult matching = matchingService.placeFunded(command);
         return new TradingOrderResult(decision, matching);
     }
@@ -379,7 +379,7 @@ public class TradingLifecycleService {
                                       String reasonCode, String detail) {
         PreTradeDecisionView decision = saveDecision(command, referencePrice, orderNotional,
             accountId, "REJECTED", reasonCode, detail);
-        rejectedCounter.increment();
+        TransactionMetrics.incrementAfterCommit(rejectedCounter);
         return new TradingOrderResult(decision, null);
     }
 

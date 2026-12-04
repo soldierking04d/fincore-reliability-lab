@@ -29,6 +29,19 @@ public final class TransactionMetrics {
      * @param counter 表示已提交结果的固定低基数指标
      */
     public static void incrementAfterCommit(Counter counter) {
+        incrementAfterCommit(counter, 1L);
+    }
+
+    /**
+     * 在当前真实事务成功提交后按指定次数增加结果计数；非正增量直接忽略。
+     *
+     * @param counter 表示已提交结果的固定低基数指标
+     * @param count 本次提交需要累加的正整数次数
+     */
+    public static void incrementAfterCommit(Counter counter, long count) {
+        if (count <= 0L) {
+            return;
+        }
         if (!TransactionSynchronizationManager.isActualTransactionActive()
             || !TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
@@ -37,7 +50,11 @@ public final class TransactionMetrics {
             @Override
             public void afterCommit() {
                 try {
-                    counter.increment();
+                    if (count == 1L) {
+                        counter.increment();
+                    } else {
+                        counter.increment((double) count);
+                    }
                 } catch (RuntimeException exception) {
                     // 此时数据库已经提交；观测系统的失败不能改变资金结果或诱发误报回滚。
                     LOGGER.warn("Committed financial result metric could not be recorded", exception);

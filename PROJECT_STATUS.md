@@ -1,4 +1,4 @@
-# 项目状态 · Project Status — v0.5.0
+# 项目状态 · Project Status — v1.0.0（Schema V1～V10）
 
 ## 已完成 · Completed
 
@@ -28,12 +28,12 @@
 - [x] 18 份概要与 18 份实战手册，覆盖平台工程、指标口径、企业风险、审计和技术雷达
 - [x] 服务、风险、指标、技术雷达和审计证据五份机器台账及跨文件 CI 校验
 - [x] 开源许可/IP、可持续 FinOps、AI 单位经济与影子 AI 管理边界
-- [x] AI 工程化落地手册、模型上下文、价值基线、发布阈值、关闭开关和资金权限硬边界
+- [x] V6～V10 完整交易链路、合约四类故障实验、限价现货资金双资产交割、页面访问审计与隔离交易所沙盒
+- [x] 反向补偿可用余额校验、提交后一致指标（`TransactionMetrics.incrementAfterCommit`）与持锁冗余 SQL 消除
 
 ## Ubuntu 24.04 ARM64 实验机验证
 
-- 原版本已在实验机完成 Java 17 验证；当前高并发版本已经升级到 Java 21，重新部署时将执行全套回归。
-- 原版本 PostgreSQL Testcontainers、Flyway V1～V4 迁移通过；当前版本新增 V5 并由 CI 重新验证。
+- 原版本已在实验机完成 Java 17 验证；当前高并发版本已升级至 Java 21，Flyway 迁移已演进至 V1～V10，并由 CI 与本地质量门禁（单测、P3C-PMD、SpotBugs、治理校验）持续验证。
 - Docker Compose 应用、PostgreSQL、Kafka、Prometheus、Grafana 可启动。
 - 重复结算、反向补偿、手续费归集、过期 Epoch 拒写和对账差异实验通过。
 - 撮合并发、成交重放和投影修复场景通过。

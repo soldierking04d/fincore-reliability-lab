@@ -10,12 +10,16 @@ compiler_major="$(sed -E 's/^javac (1\.)?([0-9]+).*/\2/' <<< "$compiler_version"
 
 # macOS 机器可能仍把系统默认 Java 指向 8；自动寻找项目要求的 JDK 21。
 if [[ ! "$compiler_major" =~ ^[0-9]+$ || "$compiler_major" -lt 21 ]]; then
-  if [[ -x /usr/libexec/java_home ]]; then
-    jdk_home="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
-    if [[ -n "$jdk_home" && -x "$jdk_home/bin/javac" ]]; then
-      compiler="$jdk_home/bin/javac"
+  for candidate in \
+    "$([[ -x /usr/libexec/java_home ]] && /usr/libexec/java_home -v 21 2>/dev/null || true)" \
+    "/opt/homebrew/opt/openjdk@21" \
+    "/usr/local/opt/openjdk@21" \
+    "/Library/Java/JavaVirtualMachines/openjdk-21.jdk/Contents/Home"; do
+    if [[ -n "$candidate" && -x "$candidate/bin/javac" ]]; then
+      compiler="$candidate/bin/javac"
+      break
     fi
-  fi
+  done
 fi
 
 compiler_version="$($compiler -version 2>&1 || true)"

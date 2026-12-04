@@ -88,7 +88,7 @@ public class TradeReliabilityService {
                 "同一事件号携带了冲突成交内容 / conflicting event replay");
         }
         if (insertedEvent == 0) {
-            duplicateEvents.increment();
+            TransactionMetrics.incrementAfterCommit(duplicateEvents);
             return new SyncOutcome(command.eventId(), command.tradeId(), true, false, inbox.status());
         }
 
@@ -99,7 +99,7 @@ public class TradeReliabilityService {
             requireSameProjection(command);
         }
         tradeMapper.markInboxProcessed(command.eventId());
-        synced.increment();
+        TransactionMetrics.incrementAfterCommit(synced);
         return new SyncOutcome(command.eventId(), command.tradeId(), false,
             projected == 1, "PROCESSED");
     }
@@ -141,7 +141,7 @@ public class TradeReliabilityService {
         String status = found.isEmpty() ? "CLEAN" : "DIFFERENCE_FOUND";
         tradeMapper.completeRun(runId, status, sourceCount, projectionCount,
             missing, mismatch, extra);
-        differences.increment(found.size());
+        TransactionMetrics.incrementAfterCommit(differences, found.size());
         return loadRun(runId);
     }
 
@@ -207,7 +207,7 @@ public class TradeReliabilityService {
 
         tradeMapper.completeRepair(repairId, rebuilt, quarantined,
             "仅修复成交派生投影，不修改订单、成交事实或资金账本");
-        repaired.increment(rebuilt + quarantined);
+        TransactionMetrics.incrementAfterCommit(repaired, rebuilt + quarantined);
         return new RepairOutcome(repairId, runId, idempotencyKey,
             "SUCCESS", rebuilt, quarantined, false);
     }

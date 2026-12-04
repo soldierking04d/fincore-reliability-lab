@@ -4,6 +4,26 @@ set -euo pipefail
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 
+# 本机默认 PATH 仍可能指向 Java 8；自动切到受支持的 JDK 21，避免本地验证误报失败。
+current_java_version="$(java -version 2>&1 | head -n 1 || true)"
+if [[ "$current_java_version" != *'"21.'* ]]; then
+  for candidate in \
+    "${JAVA_HOME:-}" \
+    "$([[ -x /usr/libexec/java_home ]] && /usr/libexec/java_home -v 21 2>/dev/null || true)" \
+    "/opt/homebrew/opt/openjdk@21" \
+    "/usr/local/opt/openjdk@21" \
+    "/Library/Java/JavaVirtualMachines/openjdk-21.jdk/Contents/Home"; do
+    if [[ -n "$candidate" && -x "$candidate/bin/java" ]]; then
+      candidate_version="$("$candidate/bin/java" -version 2>&1 | head -n 1 || true)"
+      if [[ "$candidate_version" == *'"21.'* ]]; then
+        export JAVA_HOME="$candidate"
+        export PATH="$candidate/bin:$PATH"
+        break
+      fi
+    fi
+  done
+fi
+
 build_log="$(mktemp)"
 trap 'rm -f "$build_log"' EXIT
 
