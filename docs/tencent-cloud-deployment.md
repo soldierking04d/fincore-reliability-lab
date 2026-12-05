@@ -82,6 +82,8 @@ PostgreSQL、Nginx、Caddy、Prometheus 和 Grafana 的容器 ID 与启动时间
 
 ## 部署与更新
 
+2026-12-05 同步全栈可靠性加固与作品集升级：后端补齐反向补偿 `availableBalance()` 与收款/手续费同户合并校验、提交后一致指标（`TransactionMetrics.incrementAfterCommit`）及持锁冗余 SQL 消除，完整 Docker 容器验收达到 253 项测试 0 跳过、P3C-PMD/SpotBugs 均为 0；前端新增「八大一线工程痛点直击、资金安全六道防线与四大行业能力映射」（`#fund-safety-core`）及深化版「企业级 AI / Agent 运行时架构、Skill 拦截与业务侧 AI 场景」（`#enterprise-ai`），并统一全页 `1400px / 1320px` 布局与本机开发代理。
+
 2026-09-07 已更新 [AI 研发实施专题](https://124.223.164.254/#ai)：读代码、内部需求实现和缺陷修复的
 工具无关流程、公司手册、任务单与验证工具包已上线。此次仅更新静态页面和资料，后端及同机其他程序
 保持运行。版本、制品摘要与公网校验见 [AI 专题发布记录](release-acceptance-2026-09-07-ai.md)。
