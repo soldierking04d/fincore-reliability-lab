@@ -56,9 +56,9 @@ bash scripts/verify-public-content.sh
 ### Phase 3：分支收尾与生产安全发布护航
 - **合并前检查**：确认 `git status` 洁净、无临时垃圾文件/误提交密钥、Commit 粒度清晰且具备独立回退能力；
 - **云端 CI → 制品 → 安全发布**：
-  1. 等待官方 CI 全 Job 变绿并产出可追溯 Release Bundle；
-  2. 通过标准受控发布入口（如 `deploy-tencent-cloud.sh`）执行，保留 `/opt/fincore-backups/<release-id>`；
-  3. 发布后强制三检：`/actuator/health = UP` + `/deployment.json`（Commit 与 `status: verified`）+ 逐文件 SHA-256 核验 + 核心页面与业务探针通过。
+  1. 等待官方 CI 全 Job 变绿并产出可追溯 Release Bundle（同步复核 `bounded-http-load`、`broker-recovery`、`database-restore`、`kafka-volume-migration` 四类独立恢复与压测证据）；
+  2. 通过标准受控发布入口（`verify-release.py prepare --run <RUN_ID>` + `deploy-tencent-cloud.sh`）执行，保留 `/opt/fincore-backups/<release-id>`（含 `preflight.json` 与 `postflight.json`）；
+  3. 发布后强制三检：`/actuator/health = UP` + `/deployment.json`（Commit 与 `status: verified`）+ 实际容器 JAR SHA-256 与逐文件 HTTPS 核验 + 核心页面与业务探针通过。
 
 ### Phase 4：生成可审计交付放行单（Release Sign-Off Packet）
 交付结论必须显式区分：
