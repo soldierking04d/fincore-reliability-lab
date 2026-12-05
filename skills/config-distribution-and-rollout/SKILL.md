@@ -73,8 +73,8 @@ description: 设计、变更或发布分布式动态配置（交易对参数、�
 - 路由与告警配置校验：`infra/nginx/cloud.conf`、`infra/prometheus/alerts.yml`、`alerts.test.yml`、`scripts/verify-governance.sh`
 - 发布与 SHA-256 完整性校验：`scripts/deploy/deploy-app-release.sh`、`scripts/deploy/verify-release.py`、`docs/safe-release.md`
 
-## 7. 实战经验沉淀（Bybit · 阿里巴巴）
+## 7. 实战经验沉淀（全球化交易所 · 大型电商 · FinCore）
 
-- **Bybit｜现货运营平台、多站点本地化与活动规则配置化**：负责上币、币对、手续费率与资产配置等核心运营平台能力，基于 Nacos 等配置与规则体系支持日本、泰国本地站点上线，与当地业务及技术团队对齐法规差异规则与配置下发；同时将 Launchpool / Launchpad / MegaDrop 的活动资格与规则抽离为可复用动态配置，支撑高频活动快速安全上线。
-- **阿里巴巴本地生活｜架构平台化与分阶段切流配置**：从高频变动的商家零售业务规则中拆出稳定服务边界，通过可配置规则引擎、桥接兼容开关与分阶段切流控制存量系统迁移风险，避免配置或切流冲击单一入口。
+- **全球化交易所｜现货运营平台、多站点本地化与活动规则配置化**：负责上币、币对、手续费率与资产配置等核心运营平台能力，基于 Nacos 等配置与规则体系支持日本、泰国本地站点上线，与当地业务及技术团队对齐法规差异规则与配置下发；同时将 Launchpool / Launchpad / MegaDrop 的活动资格与规则抽离为可复用动态配置，支撑高频活动快速安全上线。
+- **大型电商平台｜架构平台化与分阶段切流配置**：从高频变动的商家零售业务规则中拆出稳定服务边界，通过可配置规则引擎、桥接兼容开关与分阶段切流控制存量系统迁移风险，避免配置或切流冲击单一入口。
 - **FinCore｜配置即代码与发布完整性校验**：将 Nginx 路由、Prometheus 告警规则与前端制品清单纳入自动化验证门禁（`verify-governance.sh`、`verify-public-alerts.sh`、`verify-release.py`），实现配置变更可审计、前后端同 Commit 绑定与秒级回退。
