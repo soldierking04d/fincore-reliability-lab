@@ -1,6 +1,6 @@
 # FinCore 工程实战 Skill 集合（10 大高技术含量研发与运维维度）
 
-本目录将 **AI 工程治理、资金安全、高并发 QPS 性能优化、线上事故应急复盘** 与交易所/电商/互联网核心研发实践，沉淀为 **10 个工具无关、版本化、可直接被 AI Coding Agent 加载执行** 的标准 `SKILL.md` 资产。
+本目录是 **[企业级 AI 全链路落地体系（7 阶段蓝图）](../docs/enterprise-ai-operating-system.md)** 的 **第 1 阶段资产底座（Skill 层）**——在完整的企业级 AI 工程闭环中，Skill 负责将一线交易、资金安全、高并发 QPS、线上事故 SRE 与交付规范固化为版本化 `SKILL.md`，并向上对接 **Multi-Agent 分权 → 确定性 Workflow → Delivery 交付闸门 → 只读 AI 排障 → 业务巡检与合规审计 → Kill Switch 长期守护**。
 
 本集合融合了金融级强一致红线（[AGENTS.md](../AGENTS.md)）与业界主流 Agent Skill 工程范式（`agentskills.io` 精准触发与负向排除规范、`obra/superpowers` 铁律/反合理化/双阶段评审/完成前新鲜校验、`trailofbits/skills` 变体扫描），兼容 Antigravity、Codex、Claude Code、Gemini 等主流 Agent 平台。
 
